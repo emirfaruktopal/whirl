@@ -10,7 +10,7 @@ import sys
 import threading
 from pathlib import Path
 
-from PySide6.QtCore import QFile, QObject, QSettings, Qt, Signal
+from PySide6.QtCore import QFile, QObject, QSettings, Qt, QTimer, Signal
 from PySide6.QtDBus import QDBusConnection, QDBusMessage
 from PySide6.QtGui import QActionGroup, QCursor, QGuiApplication, QIcon
 from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMenu, QSystemTrayIcon
@@ -27,6 +27,12 @@ def icon() -> QIcon:
 
 def icon_name() -> str:
     return "whirl" if QIcon.hasThemeIcon("whirl") else str(ICON)
+
+
+def qt_clipboard_files() -> list[Path]:
+    data = QGuiApplication.clipboard().mimeData()
+    files = [Path(u.toLocalFile()) for u in data.urls() if u.isLocalFile()] if data else []
+    return [f for f in files if f.exists()]
 
 
 class Bridge(QObject):
@@ -151,10 +157,7 @@ class Whirl(QObject):
 
     def _selected(self, files: list, x: int, y: int, screen: str, mode: str, dolphin: bool) -> None:
         if not files and not dolphin and QGuiApplication.platformName() == "xcb":
-            # X11 without xclip: Qt reads the clipboard without needing focus there.
-            data = QGuiApplication.clipboard().mimeData()
-            files = [Path(u.toLocalFile()) for u in data.urls() if u.isLocalFile()] if data else []
-            files = [f for f in files if f.exists()]
+            files = qt_clipboard_files()  # X11 without xclip: Qt reads it without focus
         if x < 0:  # no position from the compositor: X11 knows the cursor, Wayland does not
             pos = QCursor.pos()
             scr = QGuiApplication.screenAt(pos) if QGuiApplication.platformName() == "xcb" else None
@@ -163,6 +166,18 @@ class Whirl(QObject):
         # Nothing selected in Dolphin may mean a drag in progress: wait invisibly for a
         # moment. Elsewhere show an empty wheel that files can be dragged onto.
         self.overlay.show_wheel(files, x, y, screen, mode, prompt=not dolphin)
+        if not files and not dolphin:
+            # Wayland without wl-paste, or a compositor that refuses it (GNOME): a focused
+            # window may read the clipboard, so look again once the wheel has focus.
+            QTimer.singleShot(300, self._late_clipboard)
+
+    def _late_clipboard(self) -> None:
+        wheel = self.overlay.wheel
+        if self.overlay.isVisible() and not wheel.files and wheel.busy is None:
+            files = qt_clipboard_files()
+            if files:
+                wheel.set_files(files, wheel.mode)
+                wheel.update()
 
     # ---- progress in the wheel ---------------------------------------------
 

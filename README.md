@@ -32,7 +32,7 @@ Only `PySide6` is required. Every other tool is optional: a missing one greys ou
 | Archives | `libarchive` | `libarchive-tools` | `bsdtar` | `bsdtar` |
 | Clipboard, notifications | `wl-clipboard libnotify` | `wl-clipboard libnotify-bin` | `wl-clipboard libnotify` | `wl-clipboard libnotify-tools` |
 
-On Fedora, the `ffmpeg-free` package lacks the H.264 encoder used for MP4; install `ffmpeg` from RPM Fusion. On X11, `xclip` lets `whirl` read copied files without Qt's clipboard.
+On Fedora, the `ffmpeg-free` package lacks the H.264 encoder used for MP4; install `ffmpeg` from RPM Fusion. `wl-clipboard` (Wayland) and `xclip` (X11) are optional too: without them, or on a compositor that refuses clipboard access to background apps (GNOME), `whirl` reads copied files through Qt once the wheel has focus.
 
 ### From source
 
