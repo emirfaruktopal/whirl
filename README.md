@@ -16,6 +16,11 @@ Durum: **0.1.0**. Görsel, video, ses ve PDF (ilk sayfa → görsel). KDE Plasma
    - 1–9 rakamlarıyla doğrudan seçin.
 4. Kapatmak için Esc, ortadaki daireye ya da çarkın dışına tıklama, ya da yeniden Shift.
 
+Sürükleyerek de olur: dosyayı Dolphin'den sürüklerken Shift'e dokunup bırakın, çark açılır;
+dosyayı istediğiniz dilimin üzerine bırakın. Ortaya ya da çarkın dışına bırakmak hiçbir şey yapmaz.
+Bırakma her zaman "kopyala" sayılır, orijinal yerinde kalır. Sürüklerken "Diğer…" üzerinde
+kısa süre durmak sonraki sayfayı açar.
+
 Gri dilimler eksik bir aracı gösterir ("ffmpeg gerekli" gibi); tıklayınca kurulum komutu bildirilir.
 Sekizden çok format varsa "Diğer…" dilimi sonraki sayfaya geçer.
 

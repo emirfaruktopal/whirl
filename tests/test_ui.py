@@ -103,3 +103,85 @@ def test_queue_keeps_going_after_a_failure(qapp, png, tmp_path):
         pump()
     q.shutdown()
     assert {r.src.name: r.status for r in batches[0]} == {"foto.png": "ok", "bozuk.png": "failed", "yok.png": "failed"}
+
+
+# ---- drag and drop ---------------------------------------------------------
+
+from PySide6.QtCore import QMimeData, QPoint, QUrl  # noqa: E402
+from PySide6.QtGui import QDragEnterEvent, QDragMoveEvent, QDropEvent  # noqa: E402
+
+
+def mime(*paths):
+    m = QMimeData()
+    m.setUrls([QUrl.fromLocalFile(str(p)) for p in paths])
+    return m
+
+
+def drag(w, cls, pos, data):
+    # Shift held, as when the wheel was opened by a Shift tap: the source offers Move.
+    ev = cls(QPoint(int(pos.x()), int(pos.y())), Qt.CopyAction | Qt.MoveAction, data, Qt.LeftButton, Qt.ShiftModifier)
+    QApplication.sendEvent(w, ev)
+    return ev
+
+
+def drop(w, pos, data):
+    ev = QDropEvent(pos, Qt.CopyAction | Qt.MoveAction, data, Qt.LeftButton, Qt.ShiftModifier)
+    QApplication.sendEvent(w, ev)
+    pump()
+    return ev
+
+
+def test_drop_on_slice_converts_dragged_files_as_copy(qapp, png):
+    w, got, _ = make([])  # opened with no selection, waiting for the drag
+    data = mime(png)
+    assert drag(w, QDragEnterEvent, QPointF(500, 400), data).isAccepted()
+    assert w.files == [png]
+    pos = slice_pos(w, "webp")
+    assert drag(w, QDragMoveEvent, pos, data).dropAction() == Qt.CopyAction
+    ev = drop(w, pos, data)
+    assert ev.isAccepted() and ev.dropAction() == Qt.CopyAction  # never Move: Dolphin keeps the original
+    assert got == [([png], "webp")]
+
+
+def test_dragged_files_replace_the_selection(qapp, png, tmp_path):
+    other = tmp_path / "baska.png"
+    other.write_bytes(png.read_bytes())
+    w, got, _ = make([png])
+    data = mime(other)
+    drag(w, QDragEnterEvent, w.center, data)
+    drop(w, slice_pos(w, "jpg"), data)
+    assert got == [([other], "jpg")]
+
+
+def test_drop_on_hub_or_outside_does_nothing(qapp, png):
+    for where in (QPointF(500, 400), QPointF(500 + OUTER + 30, 400)):
+        w, got, gone = make([png])
+        data = mime(png)
+        drag(w, QDragEnterEvent, w.center, data)
+        ev = drop(w, where, data)
+        assert not ev.isAccepted() and got == [] and gone
+
+
+def test_text_drag_is_ignored(qapp):
+    w, _, _ = make([])
+    data = QMimeData()
+    data.setText("yazi")
+    assert not drag(w, QDragEnterEvent, QPointF(500, 400), data).isAccepted()
+
+
+def test_resting_drag_on_more_turns_page(qapp, video):
+    w, got, _ = make([])
+    data = mime(video)
+    drag(w, QDragEnterEvent, QPointF(500, 400), data)
+    drag(w, QDragMoveEvent, slice_pos(w, None), data)
+    pump(600)
+    assert w.page == 1 and got == []
+
+
+def test_overlay_waits_for_drag_then_closes(qapp):
+    from whirl.ui.overlay import DRAG_WAIT_MS, Overlay
+    o = Overlay()
+    o.show_wheel([], 300, 300)
+    assert o.isVisible()
+    pump(DRAG_WAIT_MS + 200)
+    assert not o.isVisible()

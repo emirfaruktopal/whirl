@@ -123,8 +123,9 @@ class Whirl(QObject):
         threading.Thread(target=read, daemon=True).start()
 
     def _selected(self, files: list, x: int, y: int, screen: str) -> None:
-        if files:  # nothing selected: a Shift tap in Dolphin stays a plain Shift tap
-            self.overlay.show_wheel(files, x, y, screen)
+        # No selection may still mean a drag in progress: open as an invisible drop
+        # target that closes itself if no drag enters it.
+        self.overlay.show_wheel(files, x, y, screen)
 
     # ---- results -----------------------------------------------------------
 

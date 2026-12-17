@@ -1,4 +1,4 @@
-"""The format wheel: painting, hit testing, mouse and keyboard."""
+"""The format wheel: painting, hit testing, mouse, keyboard and drag-and-drop."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ ACCENT = QColor("#14806F")  # sea green, chosen by the user
 ACCENT_TEXT = QColor("#FFFFFF")
 INNER, OUTER = 52.0, 156.0
 MAX_SLICES = 8
+DWELL_MS = 400  # resting a drag on "Diğer…" turns the page (a drop would end the drag)
 _mime = QMimeDatabase()
 
 
@@ -46,6 +47,11 @@ class Wheel(QWidget):
         self.title = ""
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.StrongFocus)
+        self.setAcceptDrops(True)
+        self._dwell = QTimer(self)
+        self._dwell.setSingleShot(True)
+        self._dwell.setInterval(DWELL_MS)
+        self._dwell.timeout.connect(self._turn_page)
 
     # ---- state -------------------------------------------------------------
 
@@ -97,9 +103,54 @@ class Wheel(QWidget):
             files, fmt = list(self.files), target.fmt
             QTimer.singleShot(0, lambda: self.chosen.emit(files, fmt))
 
+    # ---- drag and drop -----------------------------------------------------
+
+    @staticmethod
+    def _dragged(e) -> list[Path]:
+        urls = e.mimeData().urls() if e.mimeData().hasUrls() else []
+        return [Path(u.toLocalFile()) for u in urls if u.isLocalFile()]
+
+    def dragEnterEvent(self, e):
+        files = self._dragged(e)
+        if not files:
+            e.ignore()
+            return
+        if not self.files:  # opened before we knew what is being dragged
+            self.place(e.position().x(), e.position().y())
+        if files != self.files:
+            self.set_files(files)
+        self.dragMoveEvent(e)
+
+    def dragMoveEvent(self, e):
+        idx = self._hit(e.position())
+        if idx != self.hover:
+            self.hover = idx
+            more = idx is not None and idx >= 0 and self.slices[idx] is None
+            self._dwell.start() if more else self._dwell.stop()
+            self.update()
+        # Always Copy: the user tapped Shift, and Shift+drop means "move" to Dolphin,
+        # which would delete the original.
+        e.setDropAction(Qt.CopyAction)
+        e.accept()
+
+    def dropEvent(self, e):
+        self._dwell.stop()
+        idx = self._hit(e.position())
+        target = self.slices[idx] if idx is not None and idx >= 0 else None
+        if target is None or not target.ready:
+            e.ignore()  # the drag ends with nothing done; the source keeps its file
+        else:
+            e.setDropAction(Qt.CopyAction)
+            e.accept()
+        # Act after the drop returns so the source's drag loop ends first.
+        QTimer.singleShot(0, lambda: self.activate(idx))
+
     # ---- input -------------------------------------------------------------
 
     def mouseMoveEvent(self, e):
+        if not self.files:
+            self.dismissed.emit()  # opened to wait for a drag, but the pointer moves freely
+            return
         idx = self._hit(e.position())
         if idx != self.hover:
             self.hover = idx

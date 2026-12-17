@@ -9,13 +9,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from whirl.ui.wheel import Wheel
 
 TITLE = "Whirl wheel"  # the KWin script gives focus to the window with this caption
+DRAG_WAIT_MS = 600  # opened with no files: how long to wait for a drag to enter
 
 
 class Overlay(QWidget):
@@ -34,9 +35,14 @@ class Overlay(QWidget):
         self.wheel.blocked.connect(self.blocked)
         self.wheel.dismissed.connect(self.close_wheel)
         self._pos: tuple[float, float] | None = None
+        self._wait = QTimer(self)
+        self._wait.setSingleShot(True)
+        self._wait.setInterval(DRAG_WAIT_MS)
+        self._wait.timeout.connect(lambda: self.wheel.files or self.close_wheel())
 
     def show_wheel(self, files: list[Path], x: float | None = None, y: float | None = None,
                    screen_name: str = "") -> None:
+        """With no files the window stays invisible until a file drag enters it."""
         screens = QGuiApplication.screens()
         screen = next((s for s in screens if s.name() == screen_name), None) or QGuiApplication.primaryScreen()
         self.wheel.set_files(files)
@@ -48,6 +54,8 @@ class Overlay(QWidget):
         self.wheel.place(*self._pos)
         self.activateWindow()
         self.wheel.setFocus()
+        if not self.wheel.files:
+            self._wait.start()
 
     def resizeEvent(self, e):
         # Full-screen size arrives after show(); re-clamp the wheel to the real size.
@@ -56,6 +64,7 @@ class Overlay(QWidget):
             self.wheel.place(*self._pos)
 
     def close_wheel(self) -> None:
+        self._wait.stop()
         self.hide()
         self._pos = None
 
