@@ -109,7 +109,7 @@ def test_image_tools(png):
 def test_pdf_tools(pdf):
     split = ok(convert.convert(pdf, "tool:pdf-split"))
     pages = sorted(split.iterdir())
-    assert split.is_dir() and len(pages) == 2
+    assert split.is_dir() and split.name == "rapor (sayfalar)" and len(pages) == 2
     merged = ok(convert.convert(pages, "tool:pdf-merge"))
     assert formats.sniff(merged) == "pdf"
     assert formats.sniff(ok(convert.convert(pdf, "tool:pdf-compress"))) == "pdf"
@@ -131,6 +131,9 @@ def test_audio_tools(video, tool, fmt):
 def test_zip_and_menus(png, pdf):
     out = ok(convert.convert([png, pdf], "tool:zip"))
     assert out.name == "Arşiv.zip" and sorted(zipfile.ZipFile(out).namelist()) == ["foto.png", "rapor.pdf"]
+    gz = png.parent / "paket.tar.gz"
+    gz.write_bytes(b"\x1f\x8b" + b"\0" * 20)
+    assert ok(convert.convert([gz], "tool:zip")).name == "paket.zip"
     assert {t.fmt for t in tools_for(["png"])} == {"tool:compress", "tool:half", "tool:rotate", "tool:topdf"}
     assert "tool:pdf-merge" not in {t.fmt for t in tools_for(["pdf"])}
     assert "tool:pdf-merge" in {t.fmt for t in tools_for(["pdf", "pdf"])}
@@ -148,3 +151,25 @@ def test_copy_and_move_never_overwrite(tmp_path):
     moved = fileops.move_to(f, b)
     assert moved.name == "x (2).txt" and not f.exists() and moved.read_text() == "yeni"
     assert (b / "x.txt").read_text() == "eski"
+
+
+def test_gif_to_webm(tmp_path):
+    gif = tmp_path / "anim.gif"
+    import subprocess
+    subprocess.run(["magick", "-size", "40x40", "xc:red", "xc:blue", "-loop", "0", str(gif)], check=True)
+    assert formats.sniff(ok(convert.convert(gif, "webm"))) == "webm"  # gif pixels are gbrap; vp9 needs yuv420p
+
+
+def test_normalize_wma(video):
+    wma = ok(convert.convert(ok(convert.convert(video, "mp3")), "wma"))
+    assert formats.detect(ok(convert.convert(wma, "tool:normalize"))).id == "wma"  # loudnorm's 192 kHz
+
+
+@pytest.mark.skipif(not (shutil.which("soffice") and shutil.which("pandoc")), reason="LibreOffice/Pandoc yok")
+def test_rtf_to_epub_and_docx(tmp_path):
+    rtf = tmp_path / "not.rtf"
+    rtf.write_text("{\\rtf1\\ansi Merhaba RTF\\par}")
+    epub = ok(convert.convert(rtf, "epub"))
+    assert any("Merhaba RTF" in zipfile.ZipFile(epub).read(n).decode(errors="replace")
+               for n in zipfile.ZipFile(epub).namelist() if n.endswith("html"))
+    assert formats.sniff(ok(convert.convert(rtf, "docx"))) == "docx"

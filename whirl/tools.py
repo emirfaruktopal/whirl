@@ -153,7 +153,7 @@ class Normalize(_FF):
     id, label, icon, suffix, inputs = "tool:normalize", "Ses düzeyini eşitle", "audio-volume-high", "eşitlenmiş", _AUDIO
 
     def ffargs(self, src_fmt):
-        return ["-af", "loudnorm", *_ARGS[src_fmt]]
+        return ["-af", "loudnorm", "-ar", "48000", *_ARGS[src_fmt]]  # loudnorm outputs 192 kHz
 
 
 class AudioCompress(_FF):
@@ -179,7 +179,8 @@ class Zip(Tool):
         return "zip"
 
     def stem(self, srcs):
-        return srcs[0].stem if len(srcs) == 1 else "Arşiv"
+        from whirl.formats import out_name
+        return out_name(srcs[0]) if len(srcs) == 1 else "Arşiv"
 
     def run(self, srcs, dst, src_fmt):
         return HELPER + ["zip", _abs(dst), *map(_abs, srcs)]

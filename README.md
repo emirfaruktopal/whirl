@@ -129,6 +129,12 @@ Gerçek Dolphin pencereleri açan masaüstü testleri ayrıca çalışır:
 WHIRL_DESKTOP_TESTS=1 .venv/bin/python -m pytest tests/test_desktop.py
 ```
 
+Çarkların sunduğu her dönüştürmeyi ve aracı gerçek örnek dosyalarla tek tek dener:
+
+```bash
+.venv/bin/python tests/matrix.py
+```
+
 Kısayol olmadan denemek için: `python -m whirl --open foto.png`.
 
 Yeni bir dönüştürme aracı eklemek için `whirl/engines/` altına bir `Engine` alt sınıfı yazın,

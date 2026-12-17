@@ -41,7 +41,7 @@ class LibreOffice(Engine):
     name = "LibreOffice"
     binaries = ("soffice", "pdftoppm")
     package = "libreoffice-fresh"
-    conversions = ({s: frozenset({"docx", "pdf", "epub", "html", "txt"}) - {s} for s in _DOC_IN}
+    conversions = ({s: frozenset({"docx", "pdf", "html", "txt"}) - {s} for s in _DOC_IN}
                    | {s: frozenset({"xlsx", "ods", "csv", "tsv", "pdf"}) - {s} for s in _SHEET_IN}
                    | {s: frozenset({"pptx", "pdf", "jpg", "png"}) - {s} for s in _SLIDE_IN}
                    | {"pdf": frozenset({"docx", "pptx"})})
@@ -55,6 +55,18 @@ class LibreOffice(Engine):
         if self.multi(src_fmt, dst_fmt):
             return HELPER + ["soffice", _abs(src), _abs(dst), infilter, "pdf", dst_fmt]
         return HELPER + ["soffice", _abs(src), _abs(dst), infilter, _SPEC[dst_fmt]]
+
+
+class LibreOfficeEpub(Engine):
+    """LibreOffice's own EPUB export fails on RTF and DOC: go through DOCX and Pandoc."""
+
+    name = "LibreOffice + Pandoc"
+    binaries = ("soffice", "pandoc")
+    package = "libreoffice-fresh pandoc-cli"
+    conversions = {s: frozenset({"epub"}) for s in ("doc", "rtf", "pages")}
+
+    def command(self, src, dst, src_fmt, dst_fmt):
+        return HELPER + ["lo_epub", _abs(src), _abs(dst), Path(src).stem]
 
 
 _PANDOC_IN = {"md": "markdown", "txt": "markdown", "html": "html", "docx": "docx", "epub": "epub"}

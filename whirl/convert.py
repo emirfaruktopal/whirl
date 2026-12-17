@@ -149,7 +149,9 @@ def convert(src: Path | list[Path], dst_fmt: str, cancel: threading.Event | None
         if multi and len(made) == 1:
             out = _publish(made[0], folder, stem, ext)
         else:
-            out = _publish(tmp, folder, stem if not multi else f"{stem} {out_fmt.upper()}", "" if multi else ext)
+            # "rapor JPG" for a conversion; a tool's suffix already names it: "rapor (sayfalar)"
+            name = f"{stem} {out_fmt.upper()}" if multi and not tool else stem
+            out = _publish(tmp, folder, name, "" if multi else ext)
         st = out.stat()
         if on_progress:
             on_progress(1.0)

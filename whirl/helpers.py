@@ -41,6 +41,13 @@ def soffice(src: str, dst: str, infilter: str, spec: str, pages: str = "") -> No
             shutil.move(made[0], dst)
 
 
+def lo_epub(src: str, dst: str, title: str) -> None:
+    with tempfile.TemporaryDirectory(prefix="whirl-epub-") as tmp:
+        docx = str(Path(tmp, "ara.docx"))
+        soffice(src, docx, "", "docx:MS Word 2007 XML")
+        run(["pandoc", "-f", "docx", "-t", "epub", "--metadata", f"title={title}", "-o", dst, docx])
+
+
 def pdftoppm(src: str, folder: str, fmt: str, stem: str, dpi: str = "300") -> None:
     flag = ["-jpeg", "-jpegopt", "quality=90"] if fmt == "jpg" else ["-png"]
     run(["pdftoppm", "-r", dpi, *flag, "--", src, str(Path(folder, stem))])
@@ -107,7 +114,7 @@ def make_zip(dst: str, *srcs: str) -> None:
 if __name__ == "__main__":
     op, *args = sys.argv[1:]
     try:
-        {"soffice": soffice, "pdf_epub": pdf_epub, "subtitles": subtitles, "table": table,
+        {"soffice": soffice, "lo_epub": lo_epub, "pdf_epub": pdf_epub, "subtitles": subtitles, "table": table,
          "zip": make_zip, "pdftoppm": pdftoppm}[op](*args)
     except subprocess.CalledProcessError as exc:
         sys.exit(f"{os.path.basename(exc.cmd[0])} başarısız oldu (çıkış kodu {exc.returncode})")
