@@ -296,7 +296,7 @@ class Wheel(QWidget):
 
         p.setPen(QPen(line, 1))
         p.setBrush(pal.color(QPalette.AlternateBase) if self.hover == geometry.HUB else pal.color(QPalette.Base))
-        p.drawEllipse(inner.adjusted(4, 4, -4, -4))
+        p.drawEllipse(inner)  # full size: a smaller hub leaves a see-through gap
         if self.busy is not None:
             big = QFont(label_font)
             big.setPointSizeF(big.pointSizeF() + 4)
