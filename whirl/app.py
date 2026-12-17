@@ -48,7 +48,14 @@ class Whirl(QObject):
         self.bridge = Bridge()
         self._reading = False
 
-        self.overlay.chosen.connect(self.queue.submit)
+        self.overlay.chosen.connect(self.convert)
+        self.overlay.closed.connect(self.progress.reveal)  # wheel hidden mid-job: show the list
+        self.progress.hold = self.overlay.isVisible
+        self.queue.progress.connect(self._job_progress)
+        self.queue.done.connect(self._job_done)
+        self._wheel_jobs: dict[int, float] = {}  # jobs the wheel shows: id -> progress
+        self._wheel_pending: set[int] = set()
+        self._wheel_ok = False
         self.overlay.blocked.connect(self.blocked)
         self.queue.batch_done.connect(self.report)
         self.bridge.selected.connect(self._selected)
@@ -126,6 +133,28 @@ class Whirl(QObject):
         # No selection may still mean a drag in progress: open as an invisible drop
         # target that closes itself if no drag enters it.
         self.overlay.show_wheel(files, x, y, screen)
+
+    # ---- progress in the wheel ---------------------------------------------
+
+    def convert(self, files: list, fmt: str) -> None:
+        self._wheel_jobs = dict.fromkeys(self.queue.submit(files, fmt), 0.0)
+        self._wheel_pending = set(self._wheel_jobs)
+        self._wheel_ok = False
+
+    def _job_progress(self, job: int, frac: float) -> None:
+        if job in self._wheel_jobs:
+            self._wheel_jobs[job] = frac
+            self.overlay.wheel.set_progress(sum(self._wheel_jobs.values()) / len(self._wheel_jobs))
+
+    def _job_done(self, job: int, result) -> None:
+        if job not in self._wheel_pending:
+            return
+        self._job_progress(job, 1.0)
+        self._wheel_ok |= result.status == "ok"
+        self._wheel_pending.discard(job)
+        if not self._wheel_pending:
+            self._wheel_jobs = {}
+            self.overlay.finish(self._wheel_ok)
 
     # ---- results -----------------------------------------------------------
 

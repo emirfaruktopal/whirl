@@ -28,11 +28,13 @@ class JobQueue(QObject):
         self._ids = itertools.count(1)
         self._cancel: dict[int, threading.Event] = {}
 
-    def submit(self, files: list[Path], fmt: str) -> None:
+    def submit(self, files: list[Path], fmt: str) -> list[int]:
+        ids = []
         results: list[convert.Result] = []
         lock = threading.Lock()
         for f in files:
             job, ev = next(self._ids), threading.Event()
+            ids.append(job)
             self._cancel[job] = ev
             self.added.emit(job, Path(f).name, fmt)
 
@@ -49,6 +51,7 @@ class JobQueue(QObject):
                         self.batch_done.emit(list(results))
 
             self._pool.submit(run)
+        return ids
 
     def cancel(self, job: int) -> None:
         if ev := self._cancel.get(job):
@@ -68,6 +71,7 @@ class ProgressWindow(QWidget):
         super().__init__(None, Qt.Window)
         self.setWindowTitle("Whirl — Dönüştürmeler")
         self.queue, self.rows, self.running = queue, {}, 0
+        self.hold = lambda: False  # True while the wheel itself shows the progress
         body = QWidget()
         self.list = QVBoxLayout(body)
         self.list.addStretch()
@@ -82,7 +86,7 @@ class ProgressWindow(QWidget):
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.setInterval(SHOW_AFTER_MS)
-        self._timer.timeout.connect(lambda: self.running and self.show())
+        self._timer.timeout.connect(self.reveal)
         queue.added.connect(self._added)
         queue.progress.connect(self._progress)
         queue.done.connect(self._done)
@@ -104,6 +108,10 @@ class ProgressWindow(QWidget):
         self.running += 1
         if not self.isVisible():
             self._timer.start()
+
+    def reveal(self):
+        if self.running and not self.hold():
+            self.show()
 
     def _progress(self, job, frac):
         if row := self.rows.get(job):

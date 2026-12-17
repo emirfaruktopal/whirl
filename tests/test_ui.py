@@ -185,3 +185,51 @@ def test_overlay_waits_for_drag_then_closes(qapp):
     assert o.isVisible()
     pump(DRAG_WAIT_MS + 200)
     assert not o.isVisible()
+
+
+# ---- progress in the wheel -------------------------------------------------
+
+def test_drop_keeps_wheel_open_and_fills_the_slice(qapp, png):
+    w, got, gone = make([])
+    data = mime(png)
+    drag(w, QDragEnterEvent, QPointF(500, 400), data)
+    pos = slice_pos(w, "webp")
+    drop(w, pos, data)
+    idx = [t.fmt for t in w.slices].index("webp")
+    assert got == [([png], "webp")] and w.busy == idx and not gone
+    w.set_progress(0.5)
+    pump(400)
+    assert abs(w.fill - 0.5) < 0.01  # eases to the reported value, never past it
+    w.set_progress(0.3)
+    assert w._fill_to == 0.5  # progress never goes backwards
+    w.finish(True)
+    pump(400)
+    assert w.fill == 1.0 and w.outcome == "ok"
+
+
+def test_busy_wheel_ignores_slices_and_escape_backgrounds(qapp, png):
+    w, got, gone = make([png])
+    click(w, slice_pos(w, "jpg"))
+    assert len(got) == 1
+    click(w, slice_pos(w, "webp"))  # a click while busy only hides the wheel
+    assert len(got) == 1 and gone
+    w2, got2, gone2 = make([png])
+    key(w2, Qt.Key_1)
+    key(w2, Qt.Key_2)
+    assert len(got2) == 1 and not gone2
+    key(w2, Qt.Key_Escape)
+    assert gone2
+
+
+def test_overlay_closes_after_finish(qapp, png):
+    from whirl.ui.overlay import Overlay
+    o = Overlay()
+    closed = []
+    o.closed.connect(lambda: closed.append(1))
+    o.show_wheel([png], 300, 300)
+    o.wheel.activate(0)
+    pump()
+    assert o.isVisible()
+    o.finish(True)
+    pump(900)
+    assert not o.isVisible() and closed

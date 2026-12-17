@@ -24,8 +24,11 @@ kısa süre durmak sonraki sayfayı açar.
 Gri dilimler eksik bir aracı gösterir ("ffmpeg gerekli" gibi); tıklayınca kurulum komutu bildirilir.
 Sekizden çok format varsa "Diğer…" dilimi sonraki sayfaya geçer.
 
+Seçimden sonra çark açık kalır: seçilen dilim içten dışa ilerlemeyle dolar, ortada yüzde
+görünür; bitince ✓ gösterip kapanır (hatada dilim kırmızı olur). Uzun bir işte Esc ya da bir
+tıklama çarkı gizler; dönüşüm arka planda sürer ve ilerleme/iptal penceresi açılır.
+
 Bildirimde **Aç**, **Klasörde göster** ve **Geri al** (çıktıyı çöpe taşır) bulunur.
-Uzun işler için ilerleme ve iptal penceresi açılır.
 
 ## Nasıl çalışır
 

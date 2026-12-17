@@ -52,6 +52,14 @@ class Wheel(QWidget):
         self._dwell.setSingleShot(True)
         self._dwell.setInterval(DWELL_MS)
         self._dwell.timeout.connect(self._turn_page)
+        # Progress of the chosen conversion: the dropped-on slice fills from the hub out.
+        self.busy: int | None = None
+        self.fill = 0.0  # shown
+        self._fill_to = 0.0  # reported; the shown value eases toward it
+        self.outcome = ""  # "", "ok" or "failed"
+        self._ease = QTimer(self)
+        self._ease.setInterval(16)
+        self._ease.timeout.connect(self._step_fill)
 
     # ---- state -------------------------------------------------------------
 
@@ -66,6 +74,7 @@ class Wheel(QWidget):
         main = found[0].category if found else ""
         targets.sort(key=lambda t: formats.FORMATS[t.fmt].category != main)  # same kind first
         self.pages, self.page, self.hover = paginate(targets), 0, None
+        self.busy, self.fill, self._fill_to, self.outcome = None, 0.0, 0.0, ""
         if not self.files:
             self.title = "Dosya yok"
         elif not found:
@@ -100,8 +109,27 @@ class Wheel(QWidget):
         elif not target.ready:
             self.blocked.emit(target.fmt, target.missing)
         else:
+            self.busy, self.hover, self.fill, self._fill_to = idx, idx, 0.0, 0.0
+            self.update()
             files, fmt = list(self.files), target.fmt
             QTimer.singleShot(0, lambda: self.chosen.emit(files, fmt))
+
+    def set_progress(self, frac: float) -> None:
+        self._fill_to = max(self._fill_to, min(1.0, frac))
+        self._ease.start()
+
+    def finish(self, ok: bool) -> None:
+        self.outcome = "ok" if ok else "failed"
+        self.set_progress(1.0 if ok else self._fill_to)
+        self.update()
+
+    def _step_fill(self) -> None:
+        # Easing only smooths real progress reports; it never runs ahead of them.
+        self.fill += (self._fill_to - self.fill) * 0.25
+        if abs(self._fill_to - self.fill) < 0.002:
+            self.fill = self._fill_to
+            self._ease.stop()
+        self.update()
 
     # ---- drag and drop -----------------------------------------------------
 
@@ -112,7 +140,7 @@ class Wheel(QWidget):
 
     def dragEnterEvent(self, e):
         files = self._dragged(e)
-        if not files:
+        if not files or self.busy is not None:
             e.ignore()
             return
         if not self.files:  # opened before we knew what is being dragged
@@ -151,19 +179,27 @@ class Wheel(QWidget):
         if not self.files:
             self.dismissed.emit()  # opened to wait for a drag, but the pointer moves freely
             return
+        if self.busy is not None:
+            return
         idx = self._hit(e.position())
         if idx != self.hover:
             self.hover = idx
             self.update()
 
     def mousePressEvent(self, e):
-        if e.button() == Qt.LeftButton:
+        if self.busy is not None:
+            self.dismissed.emit()  # hide the wheel; the conversion goes on in the background
+        elif e.button() == Qt.LeftButton:
             self.activate(self._hit(e.position()))
         else:
             self.dismissed.emit()
 
     def keyPressEvent(self, e):
         n, key = len(self.slices), e.key()
+        if self.busy is not None:
+            if key == Qt.Key_Escape:
+                self.dismissed.emit()
+            return
         if key == Qt.Key_Escape:
             self.dismissed.emit()
         elif key in (Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space):
@@ -179,6 +215,17 @@ class Wheel(QWidget):
             super().keyPressEvent(e)
 
     # ---- painting ----------------------------------------------------------
+
+    def _wedge(self, start: float, sweep: float, r_in: float, r_out: float) -> QPainterPath:
+        c = self.center
+        out = QRectF(c.x() - r_out, c.y() - r_out, 2 * r_out, 2 * r_out)
+        inn = QRectF(c.x() - r_in, c.y() - r_in, 2 * r_in, 2 * r_in)
+        path = QPainterPath()
+        path.arcMoveTo(out, 90 - start)  # Qt arcs: counter-clockwise from 3 o'clock
+        path.arcTo(out, 90 - start, -sweep)
+        path.arcTo(inn, 90 - start - sweep, sweep)
+        path.closeSubpath()
+        return path
 
     def paintEvent(self, _):
         if not self.files:
@@ -210,18 +257,20 @@ class Wheel(QWidget):
 
         for i, t in enumerate(self.slices):
             start = geometry.center_angle(i, n) - sp / 2
-            if i == self.hover:
-                wedge = QPainterPath()
-                wedge.arcMoveTo(outer, 90 - start)  # Qt arcs: counter-clockwise from 3 o'clock
-                wedge.arcTo(outer, 90 - start, -sp)
-                wedge.arcTo(inner, 90 - start - sp, sp)
-                wedge.closeSubpath()
+            p.setPen(Qt.NoPen)
+            if i == self.busy:
+                track = QColor(ACCENT)
+                track.setAlpha(70)
+                p.setBrush(track)
+                p.drawPath(self._wedge(start, sp, INNER, OUTER))
+                p.setBrush(QColor("#B3261E") if self.outcome == "failed" else ACCENT)
+                p.drawPath(self._wedge(start, sp, INNER, INNER + (OUTER - INNER) * self.fill))
+            elif i == self.hover and self.busy is None:
                 fill = QColor(ACCENT) if t is None or t.ready else QColor(muted)
                 if t is not None and not t.ready:
                     fill.setAlpha(80)
-                p.setPen(Qt.NoPen)
                 p.setBrush(fill)
-                p.drawPath(wedge)
+                p.drawPath(self._wedge(start, sp, INNER, OUTER))
             if n > 1:
                 (x1, y1), (x2, y2) = geometry.point_at(start, INNER), geometry.point_at(start, OUTER)
                 p.setPen(QPen(line, 1))
@@ -229,7 +278,8 @@ class Wheel(QWidget):
 
             mx, my = geometry.point_at(geometry.center_angle(i, n), (INNER + OUTER) / 2)
             mid = QPointF(c.x() + mx, c.y() + my)
-            lit = i == self.hover and (t is None or t.ready)
+            lit = (i == self.busy and self.fill > 0.5) or (
+                i == self.hover and self.busy is None and (t is None or t.ready))
             p.setPen(muted if t is not None and not t.ready else ACCENT_TEXT if lit else text)
             p.setFont(label_font)
             if t is None:
@@ -247,6 +297,18 @@ class Wheel(QWidget):
         p.setPen(QPen(line, 1))
         p.setBrush(pal.color(QPalette.AlternateBase) if self.hover == geometry.HUB else pal.color(QPalette.Base))
         p.drawEllipse(inner.adjusted(4, 4, -4, -4))
+        if self.busy is not None:
+            big = QFont(label_font)
+            big.setPointSizeF(big.pointSizeF() + 4)
+            p.setFont(big)
+            p.setPen(text)
+            status = {"ok": "✓", "failed": "Hata"}.get(self.outcome, f"%{int(self.fill * 100)}")
+            p.drawText(QRectF(c.x() - INNER, c.y() - 20, 2 * INNER, 24), Qt.AlignCenter, status)
+            p.setFont(small)
+            p.setPen(muted)
+            hint = {"ok": "Tamam", "failed": "Bildirime bakın"}.get(self.outcome, "Esc: arka plan")
+            p.drawText(QRectF(c.x() - INNER, c.y() + 5, 2 * INNER, 16), Qt.AlignCenter, hint)
+            return
         p.setFont(small)
         p.setPen(text)
         title = p.fontMetrics().elidedText(self.title, Qt.ElideMiddle, int(2 * INNER - 18))

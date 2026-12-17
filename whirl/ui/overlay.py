@@ -22,6 +22,7 @@ DRAG_WAIT_MS = 600  # opened with no files: how long to wait for a drag to enter
 class Overlay(QWidget):
     chosen = Signal(list, str)
     blocked = Signal(str, str)
+    closed = Signal()
 
     def __init__(self):
         super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool)
@@ -65,9 +66,17 @@ class Overlay(QWidget):
 
     def close_wheel(self) -> None:
         self._wait.stop()
+        was_visible = self.isVisible()
         self.hide()
         self._pos = None
+        if was_visible:
+            self.closed.emit()
+
+    def finish(self, ok: bool) -> None:
+        """Show the result in the wheel for a moment, then close it."""
+        if self.isVisible() and self.wheel.busy is not None:
+            self.wheel.finish(ok)
+            QTimer.singleShot(600 if ok else 1500, self.close_wheel)
 
     def _chosen(self, files, fmt) -> None:
-        self.close_wheel()
-        self.chosen.emit(files, fmt)
+        self.chosen.emit(files, fmt)  # the wheel stays open and shows the progress
