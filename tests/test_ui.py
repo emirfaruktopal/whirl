@@ -260,3 +260,24 @@ def test_action_does_not_fill_the_wheel(qapp, png):
     w.set_mode("actions")
     click(w, slice_pos(w, "act:path"))
     assert got == [([png], "act:path")] and w.busy is None
+
+
+def test_prompt_wheel_waits_for_a_drop(qapp, png):
+    from whirl.ui.overlay import DRAG_WAIT_MS, Overlay
+    o = Overlay()
+    o.show_wheel([], 300, 300, prompt=True)
+    pump(DRAG_WAIT_MS + 200)
+    assert o.isVisible() and o.wheel.title == "Buraya bırakın"  # stays until a drop or Esc
+    QApplication.sendEvent(o.wheel, QMouseEvent(QEvent.MouseMove, QPointF(5, 5), QPointF(5, 5),
+                                                Qt.NoButton, Qt.NoButton, Qt.NoModifier))
+    assert o.isVisible()  # moving the pointer toward the file manager must not close it
+    data = mime(png)
+    drag(o.wheel, QDragEnterEvent, o.wheel.center, data)
+    assert o.wheel.files == [png]
+
+
+def test_bar_hides_keys_without_kwin(qapp, png):
+    w, _, _ = make([png])
+    w.keys = False
+    w.grab()
+    assert len(w._mode_rects) == 3

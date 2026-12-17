@@ -13,6 +13,8 @@ function send(mode) {
              c.x - s.geometry.x, c.y - s.geometry.y, s.name);
 }
 
+var FILE_MANAGERS = /dolphin|nautilus|thunar|nemo|caja|pcmanfm|krusader|doublecmd|spacefm|peony|elementary\.files|dde-file-manager|org\.kde\.index|konqueror/i;
+
 // Shift: convert, Ctrl: tools, Alt: actions. Ctrl+click or Alt+drag stay as they are:
 // a pointer press between key press and release cancels a modifier-only shortcut.
 [["whirl-open", "convert", "Shift"],
@@ -22,8 +24,9 @@ function send(mode) {
         var w = workspace.activeWindow;
         if (!w) return;
         var cls = String(w.resourceClass);
-        // Only where Whirl can read a selection, so the keys stay harmless everywhere else.
-        if (/dolphin/i.test(cls) || cls === "whirl") send(s[1]);
+        // Only over file managers, so the keys stay harmless everywhere else. Dolphin's
+        // selection is read directly; other file managers' files come from the clipboard.
+        if (FILE_MANAGERS.test(cls) || cls === "whirl") send(s[1]);
     });
 });
 

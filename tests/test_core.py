@@ -52,3 +52,39 @@ def test_targets_for_mixed_selection_and_missing_tools():
 def test_parse_uri_list():
     data = b"# comment\r\nfile:///home/u/iki%20kelime.png\r\nfile://localhost/tmp/%C3%A7.jpg\r\nhttps://x.org/a.png\r\n"
     assert [str(p) for p in parse_uri_list(data)] == ["/home/u/iki kelime.png", "/tmp/ç.jpg"]
+
+
+def test_distro_names_and_hints():
+    from whirl import distro
+    assert distro.family('ID=ubuntu\nID_LIKE=debian') == "debian"
+    assert distro.family('ID="fedora"') == "fedora"
+    assert distro.family('ID=cachyos\nID_LIKE=arch') == "arch"
+    assert distro.packages("libreoffice-fresh, pandoc-cli", "debian") == "libreoffice pandoc"
+    assert distro.install_hint("poppler", "suse") == "sudo zypper install poppler-tools"
+    assert distro.install_hint("ffmpeg", "arch") == "sudo pacman -S --needed ffmpeg"
+
+
+def test_terminal_prefers_TERMINAL(monkeypatch, tmp_path):
+    from whirl import tools
+    term = tmp_path / "kitty"
+    term.write_text("#!/bin/sh\n")
+    term.chmod(0o755)
+    monkeypatch.setenv("TERMINAL", str(term))
+    assert tools.terminal(tmp_path) == [str(term), "--directory", str(tmp_path)]
+    monkeypatch.setenv("TERMINAL", "")
+    monkeypatch.setenv("PATH", str(tmp_path))
+    term.rename(tmp_path / "xterm")
+    assert tools.terminal(tmp_path) == ["xterm"]  # no flag: started with cwd=folder
+
+
+def test_clipboard_files_from_any_file_manager(monkeypatch, tmp_path):
+    from whirl import selection
+    f = tmp_path / "a b.png"
+    f.write_bytes(b"x")
+    monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
+    monkeypatch.setattr(selection.shutil, "which", lambda b: "/usr/bin/" + b)
+    monkeypatch.setattr(selection, "clipboard_types", lambda: ["x-special/gnome-copied-files", "text/plain"])
+    monkeypatch.setattr(selection, "_paste", lambda mime: f"copy\n{f.as_uri()}\nfile:///yok/b.png".encode())
+    assert selection.clipboard_files() == [f]  # missing files dropped, "copy" line skipped
+    monkeypatch.setattr(selection, "clipboard_types", lambda: ["text/plain"])
+    assert selection.clipboard_files() == []

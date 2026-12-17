@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 import argparse
+import os
+import shutil
 import subprocess
 import sys
 import threading
 from pathlib import Path
 
 from PySide6.QtCore import QFile, QObject, QSettings, Qt, Signal
-from PySide6.QtGui import QActionGroup, QGuiApplication, QIcon
+from PySide6.QtDBus import QDBusConnection, QDBusMessage
+from PySide6.QtGui import QActionGroup, QCursor, QGuiApplication, QIcon
 from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMenu, QSystemTrayIcon
 
-from whirl import __version__, convert, fileops, kwin, notify, selection
-from whirl.tools import TOOLS
+from whirl import __version__, convert, distro, fileops, kwin, notify, selection
+from whirl.tools import TOOLS, terminal
 
 ICON = Path(__file__).with_name("whirl.svg")
 
@@ -29,7 +32,7 @@ def icon_name() -> str:
 class Bridge(QObject):
     """Carries results from worker threads to the GUI thread."""
 
-    selected = Signal(list, int, int, str, str)  # files, x, y, screen, mode
+    selected = Signal(list, int, int, str, str, bool)  # files, x, y, screen, mode, from Dolphin
     failed = Signal(str)
     action = Signal(str, list)  # notification action, ok results
 
@@ -45,6 +48,7 @@ class Whirl(QObject):
         self.settings = QSettings("whirl", "whirl")
         self.apply_theme(self.settings.value("theme", "system"))
         self.overlay = Overlay()
+        self.kde = "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "").upper()
         self.shelf = Shelf()
         self.queue = JobQueue()
         self.progress = ProgressWindow(self.queue)
@@ -67,13 +71,17 @@ class Whirl(QObject):
         service.wheel.connect(self.on_wheel)
         service.open_files.connect(lambda files: self.overlay.show_wheel([Path(f) for f in files]))
 
-        self.shift_ready = kwin.load_script()
+        self.shift_ready = self.kde and kwin.load_script()
+        self.overlay.wheel.keys = self.shift_ready
         self.tray = self.make_tray()
         app.aboutToQuit.connect(self.shutdown)
-        if not self.shift_ready:
-            notify.notify("Whirl: Shift kısayolu etkin değil",
-                          "KWin betiği yüklenemedi. Shift ile çark yalnızca KDE Plasma'da çalışır.",
-                          icon="dialog-warning")
+        if not self.shift_ready and not self.settings.value("shortcut_hint_shown", False, bool):
+            # Outside Plasma only the desktop's own shortcut settings can start a wheel.
+            notify.notify("Whirl için bir kısayol ekleyin",
+                          "Masaüstü ayarlarınızda bir tuşa şu komutu atayın:\nwhirl --wheel convert\n"
+                          "(araçlar için tools, eylemler için actions). Dosyaları önce kopyalayın (Ctrl+C) "
+                          "ya da açılan çarka sürükleyin.", icon=icon_name())
+            self.settings.setValue("shortcut_hint_shown", True)
 
     # ---- setup -------------------------------------------------------------
 
@@ -86,8 +94,10 @@ class Whirl(QObject):
         if not QSystemTrayIcon.isSystemTrayAvailable():
             return None
         tray = QSystemTrayIcon(icon(), self)
-        tray.setToolTip("Whirl — Dolphin'de dosya seçip Shift, Ctrl ya da Alt'a dokunun" if self.shift_ready
-                        else "Whirl — Shift kısayolu etkin değil")
+        tray.setToolTip("Whirl — dosya yöneticisinde Shift, Ctrl ya da Alt'a dokunun" if self.shift_ready
+                        else "Whirl — kısayol: whirl --wheel convert")
+        tray.activated.connect(lambda reason: reason == QSystemTrayIcon.Trigger and self.on_wheel(
+            "convert", "cli", 0, -1, -1, ""))
         menu = QMenu()
         theme = menu.addMenu("Tema")
         group = QActionGroup(theme)
@@ -119,14 +129,17 @@ class Whirl(QObject):
             else:
                 wheel.set_mode(mode)  # another key switches wheels, even mid-drag
             return
-        if "dolphin" not in window_class.lower() or self._reading:
+        if self._reading:
             return
         self._reading = True
+        dolphin = "dolphin" in window_class.lower()
 
         def read():
             try:
-                files = selection.dolphin_selection(pid)
-                self.bridge.selected.emit(files, x, y, screen, mode)
+                # Dolphin's selection can be read directly; any other file manager, or
+                # a desktop shortcut ("cli"), uses the files copied to the clipboard.
+                files = selection.dolphin_selection(pid) if dolphin else selection.clipboard_files()
+                self.bridge.selected.emit(files, x, y, screen, mode, dolphin)
             except selection.SelectionError as exc:
                 self.bridge.failed.emit(str(exc))
             except (OSError, subprocess.SubprocessError) as exc:
@@ -136,10 +149,20 @@ class Whirl(QObject):
 
         threading.Thread(target=read, daemon=True).start()
 
-    def _selected(self, files: list, x: int, y: int, screen: str, mode: str) -> None:
-        # No selection may still mean a drag in progress: open as an invisible drop
-        # target that closes itself if no drag enters it.
-        self.overlay.show_wheel(files, x, y, screen, mode)
+    def _selected(self, files: list, x: int, y: int, screen: str, mode: str, dolphin: bool) -> None:
+        if not files and not dolphin and QGuiApplication.platformName() == "xcb":
+            # X11 without xclip: Qt reads the clipboard without needing focus there.
+            data = QGuiApplication.clipboard().mimeData()
+            files = [Path(u.toLocalFile()) for u in data.urls() if u.isLocalFile()] if data else []
+            files = [f for f in files if f.exists()]
+        if x < 0:  # no position from the compositor: X11 knows the cursor, Wayland does not
+            pos = QCursor.pos()
+            scr = QGuiApplication.screenAt(pos) if QGuiApplication.platformName() == "xcb" else None
+            x, y, screen = (pos.x() - scr.geometry().x(), pos.y() - scr.geometry().y(), scr.name()) if scr \
+                else (None, None, "")
+        # Nothing selected in Dolphin may mean a drag in progress: wait invisibly for a
+        # moment. Elsewhere show an empty wheel that files can be dragged onto.
+        self.overlay.show_wheel(files, x, y, screen, mode, prompt=not dolphin)
 
     # ---- progress in the wheel ---------------------------------------------
 
@@ -171,10 +194,15 @@ class Whirl(QObject):
         if action == "act:shelf":
             self.shelf.add(files)
         elif action == "act:path":
-            selection._wl_copy("--type", "text/plain;charset=utf-8", data="\n".join(map(str, files)).encode())
+            text = "\n".join(map(str, files))
+            if os.environ.get("WAYLAND_DISPLAY") and shutil.which("wl-copy"):
+                selection._wl_copy("--type", "text/plain;charset=utf-8", data=text.encode())
+            else:  # X11, or Wayland without wl-clipboard: Qt owns it while Whirl runs
+                QGuiApplication.clipboard().setText(text)
             notify.notify("Yol kopyalandı", "\n".join(map(str, files[:4])), icon=icon_name())
         elif action == "act:terminal":
-            subprocess.Popen(["konsole", "--workdir", str(files[0].parent)], start_new_session=True,
+            folder = files[0].parent
+            subprocess.Popen(terminal(folder), cwd=folder, start_new_session=True,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         elif action == "act:send":
             self.send(files)
@@ -231,7 +259,7 @@ class Whirl(QObject):
     def blocked(self, fmt: str, package: str) -> None:
         what = TOOLS[fmt].label if fmt in TOOLS else fmt.upper() if ":" not in fmt else "Bu işlem"
         notify.notify(f"{what}: araç eksik",
-                      f"'{package}' gerekli.\nKurmak için: sudo pacman -S {package}",
+                      f"'{distro.packages(package)}' gerekli.\nKurmak için: {distro.install_hint(package)}",
                       icon="dialog-warning")
 
     def report(self, results: list) -> None:
@@ -269,9 +297,11 @@ class Whirl(QObject):
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="whirl", description="Whirl: Dolphin'de dosya seç, Shift'e dokun, çarktan formatı seç")
+    p = argparse.ArgumentParser(prog="whirl", description="Whirl: dosyaları seçin ya da kopyalayın, çarktan seçin")
     p.add_argument("--version", action="version", version=__version__)
-    p.add_argument("--open", nargs="+", metavar="DOSYA", help="çarkı bu dosyalar için ekranın ortasında aç")
+    p.add_argument("--open", nargs="*", metavar="DOSYA", help="çarkı bu dosyalar için ekranın ortasında aç")
+    p.add_argument("--wheel", choices=["convert", "tools", "actions"],
+                   help="çarkı panodaki (kopyalanmış) dosyalarla aç; masaüstü kısayollarına atamak için")
     args = p.parse_args(sys.argv[1:] if argv is None else argv)
     files = [str(Path(f).resolve()) for f in args.open or []]
 
@@ -284,13 +314,22 @@ def main(argv: list[str] | None = None) -> int:
 
     service = kwin.Service()
     if not service.register():
-        if files:  # hand the files to the running instance
-            subprocess.run(["gdbus", "call", "--session", "--dest", kwin.SERVICE, "--object-path", kwin.PATH,
-                            "--method", f"{kwin.INTERFACE}.Open", str(files)], capture_output=True)
+        # Already running: hand the request over the session bus.
+        def call(method: str, *values) -> None:
+            msg = QDBusMessage.createMethodCall(kwin.SERVICE, kwin.PATH, kwin.INTERFACE, method)
+            msg.setArguments(list(values))
+            QDBusConnection.sessionBus().call(msg)
+
+        if files:
+            call("Open", files)
+        elif args.wheel:
+            call("Wheel", args.wheel, "cli", 0, -1, -1, "")
         else:
             print("Whirl zaten çalışıyor.", file=sys.stderr)
         return 0
     whirl = Whirl(app, service)
     if files:
         whirl.overlay.show_wheel([Path(f) for f in files])
+    elif args.wheel:
+        whirl.on_wheel(args.wheel, "cli", 0, -1, -1, "")
     return app.exec()

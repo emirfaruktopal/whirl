@@ -4,8 +4,8 @@ Thank you for considering contributing to `whirl`. All contributors and maintain
 
 ## Development Setup
 
-1. Use a KDE Plasma 6 session on Wayland with Dolphin; the shortcuts and selection reading depend on KWin and Dolphin's D-Bus interface.
-2. Install the runtime dependencies (Arch Linux / CachyOS):
+1. Any Linux desktop works. The lone Shift/Ctrl/Alt keys and Dolphin selection reading need KDE Plasma 6; on other desktops test with `whirl --wheel convert` and copied files.
+2. Install the runtime dependencies (Arch Linux / CachyOS shown; see the README table for other distributions):
    ```sh
    sudo pacman -S --needed pyside6 wl-clipboard imagemagick ffmpeg librsvg ghostscript poppler libnotify
    ```
@@ -25,7 +25,8 @@ Thank you for considering contributing to `whirl`. All contributors and maintain
 
 * `whirl/app.py` — Entry point, single instance over D-Bus, tray icon, and wiring of the wheels to conversions and actions.
 * `whirl/kwin/whirl.js` and `whirl/kwin.py` — KWin script that registers lone Shift, Ctrl and Alt, and the D-Bus service it calls.
-* `whirl/selection.py` — Reads the Dolphin selection through its Copy action and restores the clipboard.
+* `whirl/selection.py` — Reads copied files from the clipboard (any file manager) and the Dolphin selection through its Copy action.
+* `whirl/distro.py` — Package names and install commands per distribution.
 * `whirl/formats.py` — Format catalogue, magic-byte detection and output verification.
 * `whirl/engines/` — One class per external tool (ImageMagick, FFmpeg, librsvg, Poppler, LibreOffice, Pandoc, bsdtar, and pure-Python subtitles and tables).
 * `whirl/tools.py` — Ctrl wheel tools and Alt wheel actions.

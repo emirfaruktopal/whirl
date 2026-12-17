@@ -8,7 +8,7 @@ from PySide6.QtCore import QMimeDatabase, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPalette, QPen
 from PySide6.QtWidgets import QWidget
 
-from whirl import formats, geometry, tools
+from whirl import distro, formats, geometry, tools
 from whirl.registry import Target, targets_for
 
 ACCENT = QColor("#14806F")  # sea green, chosen by the user
@@ -56,6 +56,8 @@ class Wheel(QWidget):
         self.center = QPointF(0, 0)
         self.title = ""
         self.mode = "convert"
+        self.prompt = False  # no files yet: show an empty wheel that asks for a drop
+        self.keys = True  # the bar names Shift/Ctrl/Alt only where those keys open the wheels
         self._mode_rects: list[tuple[QRectF, str]] = []
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.StrongFocus)
@@ -94,7 +96,7 @@ class Wheel(QWidget):
         self.pages, self.page, self.hover = paginate(targets), 0, None
         self.busy, self.fill, self._fill_to, self.outcome = None, 0.0, 0.0, ""
         if not self.files:
-            self.title = "Dosya yok"
+            self.title = "Buraya bırakın" if self.prompt else "Dosya yok"
         elif not found:
             self.title = "Desteklenmeyen tür"
         elif not targets:
@@ -202,7 +204,8 @@ class Wheel(QWidget):
 
     def mouseMoveEvent(self, e):
         if not self.files:
-            self.dismissed.emit()  # opened to wait for a drag, but the pointer moves freely
+            if not self.prompt:
+                self.dismissed.emit()  # opened to wait for a drag, but the pointer moves freely
             return
         if self.busy is not None:
             return
@@ -259,7 +262,7 @@ class Wheel(QWidget):
         font.setPointSizeF(max(7.0, font.pointSizeF() - 1))
         p.setFont(font)
         fm = p.fontMetrics()
-        parts = [(m, f"{key}  {name}") for m, key, name in MODES]
+        parts = [(m, f"{key}  {name}" if self.keys else name) for m, key, name in MODES]
         widths = [fm.horizontalAdvance(t) + 20 for _, t in parts]
         x = self.center.x() - (sum(widths) + 4 * (len(parts) - 1)) / 2
         y = self.center.y() - OUTER - 36
@@ -280,7 +283,7 @@ class Wheel(QWidget):
             x += w + 4
 
     def paintEvent(self, _):
-        if not self.files:
+        if not self.files and not self.prompt:
             return
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
@@ -346,7 +349,7 @@ class Wheel(QWidget):
                        slice_label(t))
             if not t.ready:
                 p.setFont(small)
-                p.drawText(QRectF(mid.x() - 46, mid.y() + 34, 92, 16), Qt.AlignCenter, f"{t.missing} gerekli")
+                p.drawText(QRectF(mid.x() - 46, mid.y() + 34, 92, 16), Qt.AlignCenter, f"{distro.packages(t.missing)} gerekli")
 
         p.setPen(QPen(line, 1))
         p.setBrush(pal.color(QPalette.AlternateBase) if self.hover == geometry.HUB else pal.color(QPalette.Base))

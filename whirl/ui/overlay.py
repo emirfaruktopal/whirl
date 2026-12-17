@@ -42,10 +42,12 @@ class Overlay(QWidget):
         self._wait.timeout.connect(lambda: self.wheel.files or self.close_wheel())
 
     def show_wheel(self, files: list[Path], x: float | None = None, y: float | None = None,
-                   screen_name: str = "", mode: str = "convert") -> None:
-        """With no files the window stays invisible until a file drag enters it."""
+                   screen_name: str = "", mode: str = "convert", prompt: bool = False) -> None:
+        """With no files the window waits for a drop: invisibly for a moment (a drag may be
+        under way), or, with prompt, as an empty wheel until a drop, a click or Esc."""
         screens = QGuiApplication.screens()
         screen = next((s for s in screens if s.name() == screen_name), None) or QGuiApplication.primaryScreen()
+        self.wheel.prompt = prompt
         self.wheel.set_files(files, mode)
         self.setScreen(screen)
         self.setGeometry(screen.geometry())
@@ -55,7 +57,7 @@ class Overlay(QWidget):
         self.wheel.place(*self._pos)
         self.activateWindow()
         self.wheel.setFocus()
-        if not self.wheel.files:
+        if not self.wheel.files and not prompt:
             self._wait.start()
 
     def resizeEvent(self, e):

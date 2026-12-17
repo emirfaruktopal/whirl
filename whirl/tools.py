@@ -196,9 +196,32 @@ ACTIONS = [
     ("act:shelf", "Rafa koy", "window-pin", "", ""),
     ("act:copy", "Kopyala…", "edit-copy", "", ""),
     ("act:move", "Taşı…", "edit-move", "", ""),
-    ("act:path", "Yolu kopyala", "edit-copy-path", "wl-copy", "wl-clipboard"),
-    ("act:terminal", "Terminal", "utilities-terminal", "konsole", "konsole"),
+    ("act:path", "Yolu kopyala", "edit-copy-path", "", ""),
+    ("act:terminal", "Terminal", "utilities-terminal", "", ""),
 ]
+
+# Terminal emulators and how each is told where to start; the rest start in their cwd.
+TERMINALS = [("konsole", ["--workdir"]), ("gnome-terminal", ["--working-directory"]), ("ptyxis", ["-d"]),
+             ("kgx", ["--working-directory"]), ("xfce4-terminal", ["--working-directory"]),
+             ("mate-terminal", ["--working-directory"]), ("tilix", ["--working-directory"]),
+             ("lxterminal", ["--working-directory"]), ("kitty", ["--directory"]),
+             ("alacritty", ["--working-directory"]), ("foot", ["--working-directory"]),
+             ("wezterm", ["start", "--cwd"]), ("x-terminal-emulator", []), ("xterm", [])]
+
+
+def terminal(folder: Path) -> list[str] | None:
+    """argv that opens the user's terminal in folder: $TERMINAL first, then the first
+    one installed, preferring the desktop's own."""
+    import os
+    import shutil
+    known = dict(TERMINALS)
+    own = os.environ.get("TERMINAL", "")
+    names = ([own] if own else []) + [n for n, _ in TERMINALS]
+    for name in names:
+        if shutil.which(name):
+            flag = known.get(os.path.basename(name), [])
+            return [name, *flag, str(folder)] if flag else [name]
+    return None
 
 
 def _target(t: Tool) -> Target:
@@ -215,4 +238,6 @@ def tools_for(src_fmts: list[str]) -> list[Target]:
 def actions_for(n_files: int) -> list[Target]:
     import shutil
     acts = [Target(i, pkg if b and not shutil.which(b) else "", label, icon) for i, label, icon, b, pkg in ACTIONS]
+    if terminal(Path.home()) is None:
+        acts = [a for a in acts if a.fmt != "act:terminal"]
     return acts + [_target(TOOLS["tool:zip"])] if n_files else []

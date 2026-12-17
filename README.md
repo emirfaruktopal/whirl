@@ -2,25 +2,37 @@
 
 # whirl
 
-A radial file converter and action wheel for KDE Plasma.
+A radial file converter and action wheel for Linux desktops.
 
-`whirl` opens a wheel next to the cursor when you tap **Shift**, **Ctrl** or **Alt** on its own while files are selected or being dragged in Dolphin. It converts between 40+ formats, edits images, PDFs, video and audio, and moves files around, using local tools (`ImageMagick`, `FFmpeg`, `LibreOffice`, `Pandoc`, `Poppler`). No file ever leaves your computer. It is written in Python with `PySide6`, and talks to KWin and Dolphin over D-Bus so it works on Wayland. The interface is in Turkish.
+`whirl` opens a wheel of formats, tools and actions for the files you pick in any file manager. It converts between 40+ formats, edits images, PDFs, video and audio, and moves files around, using local tools (`ImageMagick`, `FFmpeg`, `LibreOffice`, `Pandoc`, `Poppler`). No file ever leaves your computer. It is written in Python with `PySide6`, works on Wayland and X11, and needs no special permissions. The interface is in Turkish.
+
+## Desktop Support
+
+| Desktop | Open the wheel | Files come from |
+| :--- | :--- | :--- |
+| KDE Plasma 6 | Tap **Shift**, **Ctrl** or **Alt** alone over a file manager | Dolphin: the selection. Other file managers: files copied with `Ctrl+C` |
+| GNOME, Cinnamon, XFCE, MATE, Budgie, Hyprland, Sway, … | A keyboard shortcut you assign to `whirl --wheel convert` (and `tools`, `actions`) | Files copied with `Ctrl+C` in any file manager |
+| Everywhere | Right-click a file → Open With → Whirl, or click the tray icon | The file you opened, or files dragged onto the wheel |
+
+When the wheel opens without files, it shows "Buraya bırakın" (drop here): drag files onto it from any file manager. Lone modifier keys are only available on KDE Plasma, because other Wayland desktops do not let applications watch the keyboard; `whirl` deliberately does not read `/dev/input`, which would need permission to see every keystroke.
 
 ## Installation
 
-`whirl` targets KDE Plasma 6 with Dolphin, on Arch Linux and CachyOS.
-
 ### Dependencies
 
-```sh
-sudo pacman -S --needed pyside6 wl-clipboard imagemagick ffmpeg librsvg ghostscript poppler libnotify
-```
+Only `PySide6` is required. Every other tool is optional: a missing one greys out its slices and names the package to install. `./install.sh` prints the install command for your distribution.
 
-Optional, for documents, slides, spreadsheets, Markdown and EPUB:
+| Purpose | Arch / CachyOS | Debian / Ubuntu | Fedora | openSUSE |
+| :--- | :--- | :--- | :--- | :--- |
+| Required | `pyside6` | `pip install --user PySide6-Essentials` | `python3-pyside6` | `python3-pyside6` |
+| Images | `imagemagick librsvg` | `imagemagick librsvg2-bin` | `ImageMagick librsvg2-tools` | `ImageMagick rsvg-convert` |
+| Video and audio | `ffmpeg` | `ffmpeg` | `ffmpeg` (RPM Fusion) | `ffmpeg` |
+| PDF | `poppler ghostscript` | `poppler-utils ghostscript` | `poppler-utils ghostscript` | `poppler-tools ghostscript` |
+| Documents, slides, sheets | `libreoffice-fresh pandoc-cli` | `libreoffice pandoc` | `libreoffice pandoc` | `libreoffice pandoc` |
+| Archives | `libarchive` | `libarchive-tools` | `bsdtar` | `bsdtar` |
+| Clipboard, notifications | `wl-clipboard libnotify` | `wl-clipboard libnotify-bin` | `wl-clipboard libnotify` | `wl-clipboard libnotify-tools` |
 
-```sh
-sudo pacman -S --needed libreoffice-fresh pandoc-cli
-```
+On Fedora, the `ffmpeg-free` package lacks the H.264 encoder used for MP4; install `ffmpeg` from RPM Fusion. On X11, `xclip` lets `whirl` read copied files without Qt's clipboard.
 
 ### From source
 
@@ -31,7 +43,24 @@ cd whirl
 whirl
 ```
 
-Installs for the current user to `~/.local/share/whirl`, with a `~/.local/bin/whirl` launcher, a menu entry and an autostart entry. `whirl` then starts at login and stays in the system tray.
+Installs for the current user to `~/.local/share/whirl`, with a `~/.local/bin/whirl` launcher, a menu entry ("Open With" for every supported format) and an autostart entry. `whirl` then starts at login and stays in the system tray when the desktop has one.
+
+### Setting the shortcuts outside KDE
+
+Add custom shortcuts in your desktop's keyboard settings that run these commands; any free combination works, for example `Super+Shift+C`, `Super+Shift+T`, `Super+Shift+A`:
+
+```sh
+whirl --wheel convert
+whirl --wheel tools
+whirl --wheel actions
+```
+
+- **GNOME:** Settings → Keyboard → View and Customize Shortcuts → Custom Shortcuts.
+- **Cinnamon / MATE / XFCE / Budgie:** Keyboard settings → Shortcuts → Add custom shortcut.
+- **Hyprland:** `bind = SUPER SHIFT, C, exec, whirl --wheel convert` in `hyprland.conf`.
+- **Sway / i3:** `bindsym $mod+Shift+c exec whirl --wheel convert` in the config.
+
+Then copy files in your file manager (`Ctrl+C`) and press the shortcut. On Wayland the wheel opens in the middle of the screen; on X11 it opens at the cursor.
 
 ### Updating
 
@@ -48,13 +77,13 @@ Restart `whirl` from the tray menu (`Çık`, then launch it again) to load the n
 ./install.sh --uninstall
 ```
 
-Removes the installed files, the autostart entry and the three KWin shortcuts. Settings in `~/.config/whirl` are left in place.
+Removes the installed files, the autostart entry and the three KWin shortcuts (custom shortcuts you added in other desktops stay until you remove them). Settings in `~/.config/whirl` are left in place.
 
 ## Wheels
 
 - **Convert (Shift):** Turns the selection into another format. Only formats every selected file can reach are shown; a format whose tool is missing appears grey with the package to install.
 - **Tools (Ctrl):** Edits that depend on the selection. Images: compress, half size, rotate 90°, combine into one PDF. PDF: compress, split into pages, merge (two or more). Video: compress, remove audio, grab a frame, rotate 90°. Audio: compress to MP3, normalize loudness, strip tags.
-- **Actions (Alt):** Send to a phone through KDE Connect, put on the shelf (a small window that stays on top and lets you drag files out later), copy or move to a folder, copy the path, open Konsole in the folder, zip.
+- **Actions (Alt):** Send to a phone through KDE Connect, put on the shelf (a small window that lets you drag files out later; kept above other windows on KDE), copy or move to a folder, copy the path, open a terminal in the folder (`$TERMINAL`, or the first installed of Konsole, GNOME Terminal, Ptyxis, Console, XFCE Terminal, MATE Terminal, Tilix, LXTerminal, kitty, Alacritty, foot, WezTerm, xterm), zip.
 
 Tapping another of the three keys while the wheel is open switches wheels, also in the middle of a drag. Tapping the same key again closes it.
 
@@ -86,7 +115,8 @@ PDF to DOCX and PPTX go through LibreOffice's PDF import: the layout is kept, bu
 ## CLI Usage
 
 ```sh
-whirl                     # Start in the tray and register the Shift, Ctrl and Alt shortcuts
+whirl                     # Start in the tray (on KDE, also register the Shift, Ctrl and Alt shortcuts)
+whirl --wheel MODE        # Open a wheel (convert, tools, actions) with the files copied to the clipboard
 whirl --open FILE...      # Open the convert wheel for these files in the middle of the screen
 whirl --version           # Print the version
 ./install.sh              # Install for the current user
@@ -97,9 +127,10 @@ whirl --version           # Print the version
 
 | Key / Action | Description |
 | :--- | :--- |
-| `Shift` (tap alone) | Open the Convert wheel |
-| `Ctrl` (tap alone) | Open the Tools wheel |
-| `Alt` (tap alone) | Open the Actions wheel |
+| `Shift` (tap alone, KDE) | Open the Convert wheel |
+| `Ctrl` (tap alone, KDE) | Open the Tools wheel |
+| `Alt` (tap alone, KDE) | Open the Actions wheel |
+| Your own shortcuts (other desktops) | `whirl --wheel convert`, `tools`, `actions` |
 | Left Click | Choose the slice under the cursor; click a name in the bar above the wheel to switch wheels |
 | Arrows, `Tab` / `Shift+Tab` | Move between slices |
 | `Enter`, `Space` | Choose the highlighted slice |
@@ -117,17 +148,17 @@ Settings are saved to `~/.config/whirl/whirl.conf`:
 theme=system # system | light | dark
 ```
 
-The theme can also be changed from the tray menu (`Tema`). The accent colour is sea green `#14806F`; everything else follows the Plasma colour scheme.
+The theme can also be changed from the tray menu (`Tema`). The accent colour is sea green `#14806F`; everything else follows the desktop's colour scheme.
 
 ## How It Works
 
-On Wayland an application cannot read the global keyboard or another application's selection, so `whirl`:
+On Wayland an application cannot read the global keyboard or another application's selection, so `whirl` uses only what each desktop offers to every application:
 
-- loads a **KWin script** (`whirl/kwin/whirl.js`) that registers lone Shift, Ctrl and Alt with `kglobalaccel`. When one is tapped and Dolphin is the active window, KWin sends the key, the window and the cursor position to `whirl` over D-Bus;
-- runs Dolphin's **Copy** action over D-Bus, reads the selected files from the clipboard with `wl-clipboard`, and puts the previous clipboard back. The copy may still appear in Plasma's clipboard history (Klipper);
-- draws the wheel in a transparent full-screen window on the screen that holds the cursor.
+- **Files:** every file manager puts copied files on the clipboard as `text/uri-list` or `x-special/gnome-copied-files`; `whirl` reads them with `wl-paste` on Wayland and `xclip` or Qt on X11. Drag and drop and "Open With" work the same way in every toolkit. Dolphin is the one file manager whose selection can be read directly: `whirl` runs its Copy action over D-Bus and puts the previous clipboard back (the copy may still appear in Plasma's clipboard history).
+- **Keys:** on KDE Plasma, a **KWin script** (`whirl/kwin/whirl.js`) registers lone Shift, Ctrl and Alt with `kglobalaccel`; when one is tapped over a file manager, KWin sends the key, the window and the cursor position over D-Bus. Elsewhere, the desktop's own shortcut runs `whirl --wheel`, which reaches the running instance over the D-Bus session bus.
+- **Drawing:** the wheel is a transparent full-screen window on the screen that holds the cursor.
 
-Files on the Plasma desktop itself are not supported yet, only files in Dolphin.
+Files on the desktop background itself (Plasma or GNOME desktop icons) are not supported, only files in a file manager. So far only a KDE Plasma Wayland session has been tested: the lone keys with Dolphin, `whirl --wheel` with copied files, the drop prompt and "Open With". GNOME, Cinnamon, XFCE, Hyprland, a real X11 session and the Debian, Fedora and openSUSE package names have not been tested yet.
 
 ## Contributing
 
