@@ -24,9 +24,10 @@ var FILE_MANAGERS = /dolphin|nautilus|thunar|nemo|caja|pcmanfm|krusader|doublecm
         var w = workspace.activeWindow;
         if (!w) return;
         var cls = String(w.resourceClass);
-        // Only over file managers, so the keys stay harmless everywhere else. Dolphin's
-        // selection is read directly; other file managers' files come from the clipboard.
-        if (FILE_MANAGERS.test(cls) || cls === "whirl") send(s[1]);
+        // Only over file managers and the desktop, so the keys stay harmless everywhere
+        // else. Dolphin's selection is read directly; elsewhere files come from the
+        // clipboard, or are dragged onto the wheel.
+        if (FILE_MANAGERS.test(cls) || w.desktopWindow || cls === "whirl") send(s[1]);
     });
 });
 

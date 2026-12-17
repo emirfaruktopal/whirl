@@ -10,7 +10,7 @@ A radial file converter and action wheel for Linux desktops.
 
 | Desktop | Open the wheel | Files come from |
 | :--- | :--- | :--- |
-| KDE Plasma 6 | Tap **Shift**, **Ctrl** or **Alt** alone over a file manager | Dolphin: the selection. Other file managers: files copied with `Ctrl+C` |
+| KDE Plasma 6 | Tap **Shift**, **Ctrl** or **Alt** alone over a file manager or the desktop | Dolphin: the selection. Other file managers: files copied with `Ctrl+C` |
 | GNOME, Cinnamon, XFCE, MATE, Budgie, Hyprland, Sway, … | A keyboard shortcut you assign to `whirl --wheel convert` (and `tools`, `actions`) | Files copied with `Ctrl+C` in any file manager |
 | Everywhere | Right-click a file → Open With → Whirl, or click the tray icon | The file you opened, or files dragged onto the wheel |
 
@@ -158,7 +158,7 @@ On Wayland an application cannot read the global keyboard or another application
 - **Keys:** on KDE Plasma, a **KWin script** (`whirl/kwin/whirl.js`) registers lone Shift, Ctrl and Alt with `kglobalaccel`; when one is tapped over a file manager, KWin sends the key, the window and the cursor position over D-Bus. Elsewhere, the desktop's own shortcut runs `whirl --wheel`, which reaches the running instance over the D-Bus session bus.
 - **Drawing:** the wheel is a transparent full-screen window on the screen that holds the cursor.
 
-Files on the desktop background itself (Plasma or GNOME desktop icons) are not supported, only files in a file manager. So far only a KDE Plasma Wayland session has been tested: the lone keys with Dolphin, `whirl --wheel` with copied files, the drop prompt and "Open With". GNOME, Cinnamon, XFCE, Hyprland, a real X11 session and the Debian, Fedora and openSUSE package names have not been tested yet.
+On the Plasma desktop, the keys work too: copy desktop icons with `Ctrl+C` first, or drag an icon and tap the key, or drop it onto the empty wheel; the desktop's selection itself cannot be read. So far only a KDE Plasma Wayland session has been tested: the lone keys with Dolphin, `whirl --wheel` with copied files, the drop prompt and "Open With". GNOME, Cinnamon, XFCE, Hyprland, a real X11 session and the Debian, Fedora and openSUSE package names have not been tested yet.
 
 ## Contributing
 
