@@ -1,0 +1,130 @@
+"""Job queue (thread pool around convert.convert) and the progress window."""
+
+from __future__ import annotations
+
+import itertools
+import os
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QProgressBar, QPushButton, QScrollArea, QVBoxLayout, QWidget
+
+from whirl import convert
+
+SHOW_AFTER_MS = 700  # quick conversions finish before the window would flash up
+
+
+class JobQueue(QObject):
+    added = Signal(int, str, str)  # job id, file name, format
+    progress = Signal(int, float)
+    done = Signal(int, object)  # job id, convert.Result
+    batch_done = Signal(list)  # [convert.Result]
+
+    def __init__(self, workers: int = max(1, (os.cpu_count() or 2) // 2)):
+        super().__init__()
+        self._pool = ThreadPoolExecutor(workers, thread_name_prefix="whirl-job")
+        self._ids = itertools.count(1)
+        self._cancel: dict[int, threading.Event] = {}
+
+    def submit(self, files: list[Path], fmt: str) -> None:
+        results: list[convert.Result] = []
+        lock = threading.Lock()
+        for f in files:
+            job, ev = next(self._ids), threading.Event()
+            self._cancel[job] = ev
+            self.added.emit(job, Path(f).name, fmt)
+
+            def run(f=Path(f), job=job, ev=ev):
+                try:  # one broken file must never stop the others
+                    r = convert.convert(f, fmt, ev, lambda x: self.progress.emit(job, x))
+                except Exception as exc:  # noqa: BLE001
+                    r = convert.Result(f, fmt, "failed", message=f"Beklenmeyen hata: {exc}")
+                self._cancel.pop(job, None)
+                self.done.emit(job, r)
+                with lock:
+                    results.append(r)
+                    if len(results) == len(files):
+                        self.batch_done.emit(list(results))
+
+            self._pool.submit(run)
+
+    def cancel(self, job: int) -> None:
+        if ev := self._cancel.get(job):
+            ev.set()
+
+    def cancel_all(self) -> None:
+        for ev in list(self._cancel.values()):
+            ev.set()
+
+    def shutdown(self) -> None:
+        self.cancel_all()
+        self._pool.shutdown(wait=True, cancel_futures=True)
+
+
+class ProgressWindow(QWidget):
+    def __init__(self, queue: JobQueue):
+        super().__init__(None, Qt.Window)
+        self.setWindowTitle("Whirl — Dönüştürmeler")
+        self.queue, self.rows, self.running = queue, {}, 0
+        body = QWidget()
+        self.list = QVBoxLayout(body)
+        self.list.addStretch()
+        scroll = QScrollArea(widgetResizable=True)
+        scroll.setWidget(body)
+        stop = QPushButton("Tümünü iptal et")
+        stop.clicked.connect(queue.cancel_all)
+        lay = QVBoxLayout(self)
+        lay.addWidget(scroll)
+        lay.addWidget(stop, alignment=Qt.AlignRight)
+        self.resize(560, 240)
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.setInterval(SHOW_AFTER_MS)
+        self._timer.timeout.connect(lambda: self.running and self.show())
+        queue.added.connect(self._added)
+        queue.progress.connect(self._progress)
+        queue.done.connect(self._done)
+
+    def _added(self, job, name, fmt):
+        row = QWidget()
+        h = QHBoxLayout(row)
+        h.setContentsMargins(0, 2, 0, 2)
+        row.bar = QProgressBar(textVisible=False, maximumWidth=150)
+        row.bar.setRange(0, 0)  # busy until the engine reports progress
+        row.status = QLabel()
+        row.stop = QPushButton("İptal")
+        row.stop.clicked.connect(lambda: self.queue.cancel(job))
+        h.addWidget(QLabel(f"{name}  →  {fmt.upper()}"), 1)
+        for w in (row.bar, row.status, row.stop):
+            h.addWidget(w)
+        self.rows[job] = row
+        self.list.insertWidget(self.list.count() - 1, row)
+        self.running += 1
+        if not self.isVisible():
+            self._timer.start()
+
+    def _progress(self, job, frac):
+        if row := self.rows.get(job):
+            row.bar.setRange(0, 1000)
+            row.bar.setValue(int(frac * 1000))
+
+    def _done(self, job, r):
+        self.running -= 1
+        if row := self.rows.get(job):
+            row.bar.setRange(0, 1000)
+            row.bar.setValue(1000 if r.status == "ok" else 0)
+            row.status.setText({"ok": "Tamam", "skipped": "Atlandı", "cancelled": "İptal"}.get(r.status, "Hata"))
+            row.status.setToolTip(r.message)
+            row.stop.setEnabled(False)
+        if not self.running:
+            QTimer.singleShot(2500, self._clear)
+
+    def _clear(self):
+        if self.running:
+            return
+        for row in self.rows.values():
+            row.deleteLater()
+        self.rows.clear()
+        self.hide()

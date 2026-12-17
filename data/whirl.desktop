@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Whirl
+GenericName=File Converter
+GenericName[tr]=Dosya Dönüştürücü
+Comment=Select files in Dolphin, tap Shift, pick a format from the wheel
+Comment[tr]=Dolphin'de dosya seçin, Shift'e dokunun, çarktan formatı seçin
+Exec=whirl
+Icon=whirl
+Terminal=false
+Categories=Utility;Qt;
+StartupNotify=false

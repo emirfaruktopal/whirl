@@ -1,0 +1,64 @@
+"""Transparent full-screen window that hosts the wheel.
+
+A Wayland app cannot put a window at a given position, but KWin tells us the cursor
+position on the active screen; a full-screen transparent window on that screen lets
+the wheel be painted exactly there.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtWidgets import QVBoxLayout, QWidget
+
+from whirl.ui.wheel import Wheel
+
+TITLE = "Whirl wheel"  # the KWin script gives focus to the window with this caption
+
+
+class Overlay(QWidget):
+    chosen = Signal(list, str)
+    blocked = Signal(str, str)
+
+    def __init__(self):
+        super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setWindowTitle(TITLE)
+        self.wheel = Wheel(self)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.addWidget(self.wheel)
+        self.wheel.chosen.connect(self._chosen)
+        self.wheel.blocked.connect(self.blocked)
+        self.wheel.dismissed.connect(self.close_wheel)
+        self._pos: tuple[float, float] | None = None
+
+    def show_wheel(self, files: list[Path], x: float | None = None, y: float | None = None,
+                   screen_name: str = "") -> None:
+        screens = QGuiApplication.screens()
+        screen = next((s for s in screens if s.name() == screen_name), None) or QGuiApplication.primaryScreen()
+        self.wheel.set_files(files)
+        self.setScreen(screen)
+        self.setGeometry(screen.geometry())
+        g = screen.geometry()
+        self._pos = (g.width() / 2, g.height() / 2) if x is None else (x, y)
+        self.showFullScreen()
+        self.wheel.place(*self._pos)
+        self.activateWindow()
+        self.wheel.setFocus()
+
+    def resizeEvent(self, e):
+        # Full-screen size arrives after show(); re-clamp the wheel to the real size.
+        if self._pos:
+            self.wheel.resize(self.size())
+            self.wheel.place(*self._pos)
+
+    def close_wheel(self) -> None:
+        self.hide()
+        self._pos = None
+
+    def _chosen(self, files, fmt) -> None:
+        self.close_wheel()
+        self.chosen.emit(files, fmt)

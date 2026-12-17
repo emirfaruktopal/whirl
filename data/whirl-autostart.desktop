@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Whirl
+Exec=whirl
+Icon=whirl
+NoDisplay=true
+X-KDE-autostart-phase=2

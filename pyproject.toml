@@ -1,0 +1,29 @@
+[project]
+name = "whirl"
+version = "0.1.0"
+description = "Select files in Dolphin, tap Shift, convert them from a radial wheel"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = ["PySide6-Essentials>=6.8"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+whirl = "whirl.app:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["whirl", "whirl.engines", "whirl.ui"]
+
+[tool.setuptools.package-data]
+whirl = ["whirl.svg", "kwin/whirl.js"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]

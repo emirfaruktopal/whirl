@@ -1,0 +1,152 @@
+"""Read the files selected in a Dolphin window.
+
+Wayland gives no app access to another app's selection. Dolphin does export its actions
+over D-Bus, so Whirl asks the active Dolphin window to run "Copy" and reads the file
+URLs from the clipboard (wl-clipboard). The user's clipboard is saved first and put
+back afterwards.
+"""
+
+from __future__ import annotations
+
+import re
+import select
+import shutil
+import subprocess
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from urllib.parse import unquote, urlparse
+
+URI_LIST = "text/uri-list"
+COPY_TIMEOUT = 0.6  # seconds to wait for Dolphin to fill the clipboard
+
+
+class SelectionError(Exception):
+    pass
+
+
+def _run(argv: list[str], input: bytes | None = None, timeout: float = 3) -> subprocess.CompletedProcess:
+    return subprocess.run(argv, input=input, capture_output=True, timeout=timeout)
+
+
+def _gdbus(dest: str, path: str, method: str, *args: str) -> str | None:
+    try:
+        r = _run(["gdbus", "call", "--session", "--dest", dest, "--object-path", path, "--method", method, *args])
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return r.stdout.decode().strip() if r.returncode == 0 else None
+
+
+def parse_uri_list(data: bytes) -> list[Path]:
+    """Local paths from a text/uri-list payload (RFC 2483; '#' lines are comments)."""
+    out = []
+    for line in data.decode(errors="replace").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        url = urlparse(line)
+        if url.scheme == "file" and url.netloc in ("", "localhost"):
+            out.append(Path(unquote(url.path)))
+    return out
+
+
+# ---- clipboard -------------------------------------------------------------
+
+def _paste(mime: str) -> bytes | None:
+    r = _run(["wl-paste", "--no-newline", "--type", mime])
+    return r.stdout if r.returncode == 0 else None
+
+@dataclass
+class Saved:
+    mime: str | None  # None: the clipboard was empty
+    data: bytes = b""
+
+
+def clipboard_types() -> list[str]:
+    r = _run(["wl-paste", "--list-types"])
+    return r.stdout.decode().split() if r.returncode == 0 else []
+
+
+def save_clipboard() -> Saved:
+    types = clipboard_types()
+    # The first offered type is the owner's main one; KDE bookkeeping types are not content.
+    mime = next((t for t in types if not t.startswith(("application/x-kde", "SAVE_TARGETS"))), None)
+    if mime is None:
+        return Saved(None)
+    r = _run(["wl-paste", "--no-newline", "--type", mime])
+    return Saved(mime, r.stdout) if r.returncode == 0 else Saved(None)
+
+
+def _wl_copy(*args: str, data: bytes = b"") -> None:
+    # wl-copy forks a server that keeps the data until something else is copied; it
+    # inherits our pipes, so capture nothing or we would wait for it forever.
+    subprocess.run(["wl-copy", *args], input=data, stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL, timeout=3)
+
+
+def restore_clipboard(saved: Saved) -> None:
+    if saved.mime is None:
+        _wl_copy("--clear")
+    else:
+        _wl_copy("--type", saved.mime, data=saved.data)
+
+
+# ---- Dolphin ---------------------------------------------------------------
+
+def dolphin_windows(service: str) -> list[str]:
+    xml = _gdbus(service, "/dolphin", "org.freedesktop.DBus.Introspectable.Introspect") or ""
+    return [f"/dolphin/{n}" for n in re.findall(r"<node name=\\?\"(Dolphin_\d+)\\?\"", xml)]
+
+
+def active_dolphin_window(pid: int) -> tuple[str, str]:
+    service = f"org.kde.dolphin-{pid}"
+    windows = dolphin_windows(service)
+    if not windows:
+        raise SelectionError("Dolphin'e D-Bus üzerinden ulaşılamadı")
+    for path in windows:
+        if _gdbus(service, path, "org.kde.dolphin.MainWindow.isActiveWindow") == "(true,)":
+            return service, path
+    return service, windows[0]
+
+
+def dolphin_selection(pid: int) -> list[Path]:
+    """Files selected in the active window of Dolphin process `pid`; [] when nothing is."""
+    for tool in ("gdbus", "wl-paste", "wl-copy"):
+        if not shutil.which(tool):
+            raise SelectionError(f"'{tool}' gerekli ({'glib2' if tool == 'gdbus' else 'wl-clipboard'} paketi)")
+    service, path = active_dolphin_window(pid)
+    saved = save_clipboard()
+    # KWin accepts a client's clipboard write only if its input serial is newer than the
+    # last clipboard change (kwin src/wayland/seat.cpp, updateSelection). So the clipboard
+    # must not be touched before Dolphin copies: the Shift key press gave Dolphin a fresh
+    # serial, writing anything now would make Dolphin's copy look stale and be dropped.
+    # Instead watch for the change; with nothing selected "Copy" does nothing, so no
+    # change means no selection (an old file list on the clipboard is not mistaken for it).
+    watcher = subprocess.Popen(["wl-paste", "--watch", "echo", "changed"], stdout=subprocess.PIPE,
+                               stderr=subprocess.DEVNULL)
+    changed = False
+    try:
+        _lines(watcher, 0.15)  # the watcher reports the current clipboard once on start
+        if _gdbus(service, path, "org.kde.KMainWindow.activateAction", "edit_copy") is None:
+            raise SelectionError("Dolphin 'Kopyala' eylemi çalıştırılamadı")
+        changed = _lines(watcher, COPY_TIMEOUT, first_only=True) > 0
+        if not changed or URI_LIST not in clipboard_types():
+            return []
+        return [p for p in parse_uri_list(_paste(URI_LIST) or b"") if p.is_file()]
+    finally:
+        watcher.kill()
+        watcher.wait()
+        if changed:
+            restore_clipboard(saved)
+
+
+def _lines(proc: subprocess.Popen, timeout: float, first_only: bool = False) -> int:
+    """Count lines `proc` prints within `timeout` seconds."""
+    n, deadline = 0, time.monotonic() + timeout
+    while (left := deadline - time.monotonic()) > 0:
+        if not select.select([proc.stdout], [], [], left)[0] or not proc.stdout.readline():
+            break
+        n += 1
+        if first_only:
+            break
+    return n
