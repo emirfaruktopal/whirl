@@ -42,11 +42,11 @@ class Overlay(QWidget):
         self._wait.timeout.connect(lambda: self.wheel.files or self.close_wheel())
 
     def show_wheel(self, files: list[Path], x: float | None = None, y: float | None = None,
-                   screen_name: str = "") -> None:
+                   screen_name: str = "", mode: str = "convert") -> None:
         """With no files the window stays invisible until a file drag enters it."""
         screens = QGuiApplication.screens()
         screen = next((s for s in screens if s.name() == screen_name), None) or QGuiApplication.primaryScreen()
-        self.wheel.set_files(files)
+        self.wheel.set_files(files, mode)
         self.setScreen(screen)
         self.setGeometry(screen.geometry())
         g = screen.geometry()
@@ -79,4 +79,6 @@ class Overlay(QWidget):
             QTimer.singleShot(600 if ok else 1500, self.close_wheel)
 
     def _chosen(self, files, fmt) -> None:
-        self.chosen.emit(files, fmt)  # the wheel stays open and shows the progress
+        if fmt.startswith("act:"):
+            self.close_wheel()
+        self.chosen.emit(files, fmt)  # conversions and tools: the wheel stays open with the progress

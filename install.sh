@@ -14,8 +14,10 @@ if [ "${1:-}" = "--uninstall" ]; then
     rm -rf "$APP"
     rm -f "$BIN/whirl" "$DATA/applications/whirl.desktop" "$CONF/autostart/whirl.desktop" \
           "$DATA/icons/hicolor/scalable/apps/whirl.svg"
-    gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel \
-        --method org.kde.KGlobalAccel.unregister kwin whirl-open >/dev/null 2>&1 || true
+    for name in whirl-open whirl-tools whirl-actions; do
+        gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+            --method org.kde.KGlobalAccel.unregister kwin "$name" >/dev/null 2>&1 || true
+    done
     echo "Whirl kaldırıldı."
     exit 0
 fi
@@ -25,6 +27,7 @@ python3 -c "import PySide6" 2>/dev/null || missing="$missing pyside6"
 command -v wl-paste >/dev/null || missing="$missing wl-clipboard"
 command -v magick >/dev/null || missing="$missing imagemagick"
 command -v ffmpeg >/dev/null || missing="$missing ffmpeg"
+command -v pdftoppm >/dev/null || missing="$missing poppler"
 if [ -n "$missing" ]; then
     echo "Eksik paketler:$missing"
     echo "Kurmak için: sudo pacman -S --needed$missing"

@@ -8,13 +8,15 @@ from PySide6.QtCore import QMimeDatabase, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPalette, QPen
 from PySide6.QtWidgets import QWidget
 
-from whirl import formats, geometry
+from whirl import formats, geometry, tools
 from whirl.registry import Target, targets_for
 
 ACCENT = QColor("#14806F")  # sea green, chosen by the user
 ACCENT_TEXT = QColor("#FFFFFF")
 INNER, OUTER = 52.0, 156.0
 MAX_SLICES = 8
+# Wheel, the key that opens it, and its name; the bar above the wheel shows all three.
+MODES = [("convert", "Shift", "Dönüştür"), ("tools", "Ctrl", "Araçlar"), ("actions", "Alt", "Eylemler")]
 DWELL_MS = 400  # resting a drag on "Diğer…" turns the page (a drop would end the drag)
 _mime = QMimeDatabase()
 
@@ -22,6 +24,14 @@ _mime = QMimeDatabase()
 def format_icon(fmt: str) -> QIcon:
     m = _mime.mimeTypeForName(formats.FORMATS[fmt].mime)
     return QIcon.fromTheme(m.iconName(), QIcon.fromTheme(m.genericIconName()))
+
+
+def slice_icon(t: Target) -> QIcon:
+    return QIcon.fromTheme(t.icon) if t.icon else format_icon(t.fmt)
+
+
+def slice_label(t: Target) -> str:
+    return t.label or formats.FORMATS[t.fmt].label
 
 
 def paginate(targets: list[Target]) -> list[list[Target | None]]:
@@ -45,6 +55,8 @@ class Wheel(QWidget):
         self.hover: int | None = None
         self.center = QPointF(0, 0)
         self.title = ""
+        self.mode = "convert"
+        self._mode_rects: list[tuple[QRectF, str]] = []
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.StrongFocus)
         self.setAcceptDrops(True)
@@ -67,12 +79,18 @@ class Wheel(QWidget):
     def slices(self) -> list[Target | None]:
         return self.pages[self.page] if self.pages else []
 
-    def set_files(self, files: list[Path]) -> None:
+    def set_files(self, files: list[Path], mode: str | None = None) -> None:
+        self.mode = mode or self.mode
         self.files = [Path(f) for f in files if Path(f).is_file()]
         found = [f for f in map(formats.detect, self.files) if f]
-        targets = targets_for({f.id for f in found}) if found else []
-        main = found[0].category if found else ""
-        targets.sort(key=lambda t: formats.FORMATS[t.fmt].category != main)  # same kind first
+        if self.mode == "actions":
+            targets, found = tools.actions_for(len(self.files)), found or self.files  # any file will do
+        elif self.mode == "tools":
+            targets = tools.tools_for([f.id for f in found]) if len(found) == len(self.files) else []
+        else:
+            targets = targets_for({f.id for f in found}) if found else []
+            main = found[0].category if found else ""
+            targets.sort(key=lambda t: formats.FORMATS[t.fmt].category != main)  # same kind first
         self.pages, self.page, self.hover = paginate(targets), 0, None
         self.busy, self.fill, self._fill_to, self.outcome = None, 0.0, 0.0, ""
         if not self.files:
@@ -80,13 +98,17 @@ class Wheel(QWidget):
         elif not found:
             self.title = "Desteklenmeyen tür"
         elif not targets:
-            self.title = "Ortak format yok"
+            self.title = "Araç yok" if self.mode == "tools" else "Ortak format yok"
         else:
             self.title = self.files[0].name if len(self.files) == 1 else f"{len(self.files)} dosya"
         self.update()
 
+    def set_mode(self, mode: str) -> None:
+        if self.busy is None and mode != self.mode:
+            self.set_files(self.files, mode)
+
     def place(self, x: float, y: float) -> None:
-        cx, cy = geometry.clamp(x, y, self.width(), self.height(), OUTER + 8)
+        cx, cy = geometry.clamp(x, y, self.width(), self.height(), OUTER + 44)  # room for the mode bar
         self.center = QPointF(cx, cy)
         self.update()
 
@@ -108,6 +130,9 @@ class Wheel(QWidget):
             self._turn_page()
         elif not target.ready:
             self.blocked.emit(target.fmt, target.missing)
+        elif target.fmt.startswith("act:"):  # actions finish at once or open their own window
+            files, act = list(self.files), target.fmt
+            QTimer.singleShot(0, lambda: self.chosen.emit(files, act))
         else:
             self.busy, self.hover, self.fill, self._fill_to = idx, idx, 0.0, 0.0
             self.update()
@@ -190,7 +215,8 @@ class Wheel(QWidget):
         if self.busy is not None:
             self.dismissed.emit()  # hide the wheel; the conversion goes on in the background
         elif e.button() == Qt.LeftButton:
-            self.activate(self._hit(e.position()))
+            mode = next((m for r, m in self._mode_rects if r.contains(e.position())), None)
+            self.set_mode(mode) if mode else self.activate(self._hit(e.position()))
         else:
             self.dismissed.emit()
 
@@ -227,6 +253,32 @@ class Wheel(QWidget):
         path.closeSubpath()
         return path
 
+    def _paint_modes(self, p: QPainter, surface: QColor, text: QColor, muted: QColor, line: QColor) -> None:
+        """Bar above the wheel: which key opens which wheel; the current one is lit."""
+        font = QFont(self.font())
+        font.setPointSizeF(max(7.0, font.pointSizeF() - 1))
+        p.setFont(font)
+        fm = p.fontMetrics()
+        parts = [(m, f"{key}  {name}") for m, key, name in MODES]
+        widths = [fm.horizontalAdvance(t) + 20 for _, t in parts]
+        x = self.center.x() - (sum(widths) + 4 * (len(parts) - 1)) / 2
+        y = self.center.y() - OUTER - 36
+        bar = QRectF(x - 4, y - 4, sum(widths) + 4 * (len(parts) - 1) + 8, 30)
+        p.setPen(QPen(line, 1))
+        p.setBrush(surface)
+        p.drawRoundedRect(bar, 15, 15)
+        self._mode_rects = []
+        for (mode, label), w in zip(parts, widths):
+            r = QRectF(x, y, w, 22)
+            if mode == self.mode:
+                p.setPen(Qt.NoPen)
+                p.setBrush(ACCENT)
+                p.drawRoundedRect(r, 11, 11)
+            p.setPen(ACCENT_TEXT if mode == self.mode else muted if self.busy is not None else text)
+            p.drawText(r, Qt.AlignCenter, label)
+            self._mode_rects.append((r, mode))
+            x += w + 4
+
     def paintEvent(self, _):
         if not self.files:
             return
@@ -241,6 +293,7 @@ class Wheel(QWidget):
         c, n = self.center, len(self.slices)
         outer = QRectF(c.x() - OUTER, c.y() - OUTER, 2 * OUTER, 2 * OUTER)
         inner = QRectF(c.x() - INNER, c.y() - INNER, 2 * INNER, 2 * INNER)
+        self._paint_modes(p, surface, text, muted, line)
 
         ring = QPainterPath()
         ring.addEllipse(outer)
@@ -285,14 +338,15 @@ class Wheel(QWidget):
             if t is None:
                 p.drawText(QRectF(mid.x() - 40, mid.y() - 10, 80, 20), Qt.AlignCenter, "Diğer…")
                 continue
-            icon = format_icon(t.fmt)
+            icon = slice_icon(t)
             if not icon.isNull():
                 icon.paint(p, QRectF(mid.x() - 14, mid.y() - 26, 28, 28).toRect(), Qt.AlignCenter,
                            QIcon.Normal if t.ready else QIcon.Disabled)
-            p.drawText(QRectF(mid.x() - 40, mid.y() + 2, 80, 20), Qt.AlignCenter, formats.FORMATS[t.fmt].label)
+            p.drawText(QRectF(mid.x() - 46, mid.y() + 2, 92, 34), Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap,
+                       slice_label(t))
             if not t.ready:
                 p.setFont(small)
-                p.drawText(QRectF(mid.x() - 46, mid.y() + 20, 92, 16), Qt.AlignCenter, f"{t.missing} gerekli")
+                p.drawText(QRectF(mid.x() - 46, mid.y() + 34, 92, 16), Qt.AlignCenter, f"{t.missing} gerekli")
 
         p.setPen(QPen(line, 1))
         p.setBrush(pal.color(QPalette.AlternateBase) if self.hover == geometry.HUB else pal.color(QPalette.Base))

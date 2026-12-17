@@ -45,7 +45,7 @@ def unload_script() -> None:
 class Service(QObject):
     """D-Bus object the KWin script and `whirl --open` talk to."""
 
-    shift = Signal(str, int, int, int, str)  # window class, pid, x, y on screen, screen name
+    wheel = Signal(str, str, int, int, int, str)  # mode, window class, pid, x, y on screen, screen name
     open_files = Signal(list)
 
     def register(self) -> bool:
@@ -54,9 +54,10 @@ class Service(QObject):
             return False  # another Whirl owns the name
         return bus.registerObject(PATH, INTERFACE, self, QDBusConnection.ExportAllSlots)
 
-    @Slot(str, int, int, int, str)
-    def Shift(self, window_class, pid, x, y, screen):  # noqa: N802 (D-Bus method name)
-        self.shift.emit(window_class, pid, x, y, screen)
+    @Slot(str, str, int, int, int, str)
+    def Wheel(self, mode, window_class, pid, x, y, screen):  # noqa: N802 (D-Bus method name)
+        if mode in ("convert", "tools", "actions"):
+            self.wheel.emit(mode, window_class, pid, x, y, screen)
 
     @Slot("QStringList")
     def Open(self, files):  # noqa: N802

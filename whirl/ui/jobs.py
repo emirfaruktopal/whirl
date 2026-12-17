@@ -12,6 +12,7 @@ from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QProgressBar, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 from whirl import convert
+from whirl.tools import TOOLS
 
 SHOW_AFTER_MS = 700  # quick conversions finish before the window would flash up
 
@@ -29,25 +30,29 @@ class JobQueue(QObject):
         self._cancel: dict[int, threading.Event] = {}
 
     def submit(self, files: list[Path], fmt: str) -> list[int]:
+        """One job per file; a group tool (merge, zip) is one job for all of them."""
         ids = []
         results: list[convert.Result] = []
         lock = threading.Lock()
-        for f in files:
+        group = fmt in TOOLS and TOOLS[fmt].group
+        jobs = [[Path(f) for f in files]] if group else [Path(f) for f in files]
+        for f in jobs:
             job, ev = next(self._ids), threading.Event()
             ids.append(job)
             self._cancel[job] = ev
-            self.added.emit(job, Path(f).name, fmt)
+            name = f[0].name + (f" +{len(f) - 1}" if len(f) > 1 else "") if group else f.name
+            self.added.emit(job, name, TOOLS[fmt].label if fmt in TOOLS else fmt.upper())
 
-            def run(f=Path(f), job=job, ev=ev):
+            def run(f=f, job=job, ev=ev):
                 try:  # one broken file must never stop the others
                     r = convert.convert(f, fmt, ev, lambda x: self.progress.emit(job, x))
                 except Exception as exc:  # noqa: BLE001
-                    r = convert.Result(f, fmt, "failed", message=f"Beklenmeyen hata: {exc}")
+                    r = convert.Result(f[0] if group else f, fmt, "failed", message=f"Beklenmeyen hata: {exc}")
                 self._cancel.pop(job, None)
                 self.done.emit(job, r)
                 with lock:
                     results.append(r)
-                    if len(results) == len(files):
+                    if len(results) == len(jobs):
                         self.batch_done.emit(list(results))
 
             self._pool.submit(run)
@@ -100,7 +105,7 @@ class ProgressWindow(QWidget):
         row.status = QLabel()
         row.stop = QPushButton("İptal")
         row.stop.clicked.connect(lambda: self.queue.cancel(job))
-        h.addWidget(QLabel(f"{name}  →  {fmt.upper()}"), 1)
+        h.addWidget(QLabel(f"{name}  →  {fmt}"), 1)
         for w in (row.bar, row.status, row.stop):
             h.addWidget(w)
         self.rows[job] = row

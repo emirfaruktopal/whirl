@@ -10,9 +10,10 @@ from pathlib import Path
 
 from PySide6.QtCore import QFile, QObject, QSettings, Qt, Signal
 from PySide6.QtGui import QActionGroup, QGuiApplication, QIcon
-from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
+from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMenu, QSystemTrayIcon
 
-from whirl import __version__, convert, kwin, notify, selection
+from whirl import __version__, convert, fileops, kwin, notify, selection
+from whirl.tools import TOOLS
 
 ICON = Path(__file__).with_name("whirl.svg")
 
@@ -28,7 +29,7 @@ def icon_name() -> str:
 class Bridge(QObject):
     """Carries results from worker threads to the GUI thread."""
 
-    selected = Signal(list, int, int, str)  # files, x, y, screen
+    selected = Signal(list, int, int, str, str)  # files, x, y, screen, mode
     failed = Signal(str)
     action = Signal(str, list)  # notification action, ok results
 
@@ -38,11 +39,13 @@ class Whirl(QObject):
         super().__init__()
         from whirl.ui.jobs import JobQueue, ProgressWindow
         from whirl.ui.overlay import Overlay
+        from whirl.ui.shelf import Shelf
 
         self.app = app
         self.settings = QSettings("whirl", "whirl")
         self.apply_theme(self.settings.value("theme", "system"))
         self.overlay = Overlay()
+        self.shelf = Shelf()
         self.queue = JobQueue()
         self.progress = ProgressWindow(self.queue)
         self.bridge = Bridge()
@@ -61,7 +64,7 @@ class Whirl(QObject):
         self.bridge.selected.connect(self._selected)
         self.bridge.failed.connect(lambda msg: notify.notify("Seçim okunamadı", msg, icon="dialog-warning"))
         self.bridge.action.connect(self.on_action)
-        service.shift.connect(self.on_shift)
+        service.wheel.connect(self.on_wheel)
         service.open_files.connect(lambda files: self.overlay.show_wheel([Path(f) for f in files]))
 
         self.shift_ready = kwin.load_script()
@@ -83,7 +86,7 @@ class Whirl(QObject):
         if not QSystemTrayIcon.isSystemTrayAvailable():
             return None
         tray = QSystemTrayIcon(icon(), self)
-        tray.setToolTip("Whirl — Dolphin'de dosya seçip Shift'e dokunun" if self.shift_ready
+        tray.setToolTip("Whirl — Dolphin'de dosya seçip Shift, Ctrl ya da Alt'a dokunun" if self.shift_ready
                         else "Whirl — Shift kısayolu etkin değil")
         menu = QMenu()
         theme = menu.addMenu("Tema")
@@ -106,11 +109,15 @@ class Whirl(QObject):
         kwin.unload_script()
         self.queue.shutdown()
 
-    # ---- Shift -------------------------------------------------------------
+    # ---- Shift / Ctrl / Alt ------------------------------------------------
 
-    def on_shift(self, window_class: str, pid: int, x: int, y: int, screen: str) -> None:
+    def on_wheel(self, mode: str, window_class: str, pid: int, x: int, y: int, screen: str) -> None:
         if self.overlay.isVisible():
-            self.overlay.close_wheel()  # a second Shift tap closes the wheel
+            wheel = self.overlay.wheel
+            if wheel.mode == mode or wheel.busy is not None:
+                self.overlay.close_wheel()  # the same key again closes the wheel
+            else:
+                wheel.set_mode(mode)  # another key switches wheels, even mid-drag
             return
         if "dolphin" not in window_class.lower() or self._reading:
             return
@@ -119,7 +126,7 @@ class Whirl(QObject):
         def read():
             try:
                 files = selection.dolphin_selection(pid)
-                self.bridge.selected.emit(files, x, y, screen)
+                self.bridge.selected.emit(files, x, y, screen, mode)
             except selection.SelectionError as exc:
                 self.bridge.failed.emit(str(exc))
             except (OSError, subprocess.SubprocessError) as exc:
@@ -129,14 +136,16 @@ class Whirl(QObject):
 
         threading.Thread(target=read, daemon=True).start()
 
-    def _selected(self, files: list, x: int, y: int, screen: str) -> None:
+    def _selected(self, files: list, x: int, y: int, screen: str, mode: str) -> None:
         # No selection may still mean a drag in progress: open as an invisible drop
         # target that closes itself if no drag enters it.
-        self.overlay.show_wheel(files, x, y, screen)
+        self.overlay.show_wheel(files, x, y, screen, mode)
 
     # ---- progress in the wheel ---------------------------------------------
 
     def convert(self, files: list, fmt: str) -> None:
+        if fmt.startswith("act:"):
+            return self.act(fmt, [Path(f) for f in files])
         self._wheel_jobs = dict.fromkeys(self.queue.submit(files, fmt), 0.0)
         self._wheel_pending = set(self._wheel_jobs)
         self._wheel_ok = False
@@ -156,22 +165,87 @@ class Whirl(QObject):
             self._wheel_jobs = {}
             self.overlay.finish(self._wheel_ok)
 
+    # ---- Alt wheel: actions -------------------------------------------------
+
+    def act(self, action: str, files: list[Path]) -> None:
+        if action == "act:shelf":
+            self.shelf.add(files)
+        elif action == "act:path":
+            selection._wl_copy("--type", "text/plain;charset=utf-8", data="\n".join(map(str, files)).encode())
+            notify.notify("Yol kopyalandı", "\n".join(map(str, files[:4])), icon=icon_name())
+        elif action == "act:terminal":
+            subprocess.Popen(["konsole", "--workdir", str(files[0].parent)], start_new_session=True,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        elif action == "act:send":
+            self.send(files)
+        elif action in ("act:copy", "act:move"):
+            move = action == "act:move"
+            folder = QFileDialog.getExistingDirectory(None, "Nereye taşınsın?" if move else "Nereye kopyalansın?",
+                                                      str(files[0].parent))
+            if folder:
+                threading.Thread(target=self._copy, args=(files, Path(folder), move), daemon=True).start()
+
+    def _copy(self, files: list[Path], folder: Path, move: bool) -> None:
+        done, errors = [], []
+        for f in files:
+            try:
+                out = (fileops.move_to if move else fileops.copy_to)(f, folder)
+                done.append(convert.Result(f, "", "ok", out))
+            except OSError as exc:
+                errors.append(f"{f.name}: {exc.strerror or exc}")
+        verb = "taşındı" if move else "kopyalandı"
+        body = f"{len(done)} dosya {verb} → {folder}" + "".join(f"\n{e}" for e in errors[:4])
+        notify.notify(f"Dosyalar {verb}" if done else "Yapılamadı", body,
+                      icon=icon_name() if done else "dialog-error", actions={"show": "Klasörde göster"} if done else {},
+                      on_action=lambda key: self.bridge.action.emit(key, done))
+
+    def send(self, files: list[Path]) -> None:
+        try:
+            out = subprocess.run(["kdeconnect-cli", "-a", "--id-name-only"], capture_output=True, text=True,
+                                 timeout=5).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            out = ""
+        devices = dict(line.split(" ", 1) for line in out.splitlines() if " " in line)
+        if not devices:
+            notify.notify("Bağlı cihaz yok", "KDE Connect ile eşleşmiş ve erişilebilir bir cihaz bulunamadı.",
+                          icon="dialog-warning")
+            return
+        name = next(iter(devices.values()))
+        if len(devices) > 1:
+            name, ok = QInputDialog.getItem(None, "Whirl", "Hangi cihaza gönderilsin?", list(devices.values()), 0, False)
+            if not ok:
+                return
+        device = next(i for i, n in devices.items() if n == name)
+
+        def share():
+            failed = [f.name for f in files if subprocess.run(
+                ["kdeconnect-cli", "-d", device, "--share", str(f)], capture_output=True, timeout=60).returncode]
+            notify.notify("Gönderildi" if not failed else "Gönderilemedi",
+                          f"{len(files) - len(failed)} dosya → {name}" + "".join(f"\n{n}" for n in failed[:4]),
+                          icon=icon_name() if not failed else "dialog-error")
+
+        threading.Thread(target=share, daemon=True).start()
+
     # ---- results -----------------------------------------------------------
 
     def blocked(self, fmt: str, package: str) -> None:
-        notify.notify(f"{fmt.upper()} için araç eksik",
-                      f"Bu dönüştürme için '{package}' gerekli.\nKurmak için: sudo pacman -S {package}",
+        what = TOOLS[fmt].label if fmt in TOOLS else fmt.upper() if ":" not in fmt else "Bu işlem"
+        notify.notify(f"{what}: araç eksik",
+                      f"'{package}' gerekli.\nKurmak için: sudo pacman -S {package}",
                       icon="dialog-warning")
 
     def report(self, results: list) -> None:
         by = {s: [r for r in results if r.status == s] for s in ("ok", "failed", "skipped", "cancelled")}
         ok = by["ok"]
+        tool = results[0].fmt in TOOLS
         if len(results) == 1 and ok:
-            title, body = "Dönüştürüldü", f"{ok[0].output.name} oluşturuldu"
+            title, body = TOOLS[ok[0].fmt].label if tool else "Dönüştürüldü", f"{ok[0].output.name} oluşturuldu"
         else:
-            words = {"ok": "dönüştürüldü", "failed": "hata", "skipped": "atlandı", "cancelled": "iptal"}
+            words = {"ok": "tamamlandı" if tool else "dönüştürüldü", "failed": "hata", "skipped": "atlandı",
+                     "cancelled": "iptal"}
             body = ", ".join(f"{len(v)} {words[k]}" for k, v in by.items() if v)
-            title = "Dönüştürme tamamlandı" if ok else "Dönüştürme yapılamadı"
+            title = ("Tamamlandı" if ok else "Yapılamadı") if tool else \
+                ("Dönüştürme tamamlandı" if ok else "Dönüştürme yapılamadı")
         for r in (by["failed"] + by["skipped"])[:4]:
             body += f"\n{r.src.name}: {r.message}"
         actions = {}

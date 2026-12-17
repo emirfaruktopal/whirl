@@ -10,8 +10,10 @@ from whirl.formats import FORMATS
 
 @dataclass(frozen=True)
 class Target:
-    fmt: str
+    fmt: str  # format id, or a tool/action id ("tool:compress", "act:path")
     missing: str = ""  # package(s) to install; "" means ready
+    label: str = ""  # tools and actions only; formats use formats.FORMATS
+    icon: str = ""
 
     @property
     def ready(self) -> bool:

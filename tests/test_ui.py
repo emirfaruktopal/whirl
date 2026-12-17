@@ -76,10 +76,16 @@ def test_keyboard(qapp, png):
     assert got2 == [([png], w2.slices[0].fmt)]
 
 
-def test_video_wheel_pages(qapp, video):
-    w, got, _ = make([video])
+def test_video_wheel(qapp, video):
+    w, _, _ = make([video])
+    assert len(w.pages) == 1
+    assert [t.fmt for t in w.slices] == ["mkv", "mov", "webm", "avi", "wmv", "gif", "mp3"]
+
+
+def test_image_wheel_pages(qapp, png):
+    w, got, _ = make([png])
     assert len(w.pages) == 2 and w.slices[-1] is None
-    assert [t.fmt for t in w.slices[:4]] == ["mkv", "mov", "webm", "avi"]
+    assert [t.fmt for t in w.slices[:4]] == ["jpg", "webp", "avif", "tiff"]
     click(w, slice_pos(w, None))
     assert w.page == 1 and got == []
 
@@ -169,9 +175,9 @@ def test_text_drag_is_ignored(qapp):
     assert not drag(w, QDragEnterEvent, QPointF(500, 400), data).isAccepted()
 
 
-def test_resting_drag_on_more_turns_page(qapp, video):
+def test_resting_drag_on_more_turns_page(qapp, png):
     w, got, _ = make([])
-    data = mime(video)
+    data = mime(png)
     drag(w, QDragEnterEvent, QPointF(500, 400), data)
     drag(w, QDragMoveEvent, slice_pos(w, None), data)
     pump(600)
@@ -195,7 +201,7 @@ def test_drop_keeps_wheel_open_and_fills_the_slice(qapp, png):
     drag(w, QDragEnterEvent, QPointF(500, 400), data)
     pos = slice_pos(w, "webp")
     drop(w, pos, data)
-    idx = [t.fmt for t in w.slices].index("webp")
+    idx = [t and t.fmt for t in w.slices].index("webp")
     assert got == [([png], "webp")] and w.busy == idx and not gone
     w.set_progress(0.5)
     pump(400)
@@ -233,3 +239,24 @@ def test_overlay_closes_after_finish(qapp, png):
     o.finish(True)
     pump(900)
     assert not o.isVisible() and closed
+
+
+# ---- Ctrl and Alt wheels ---------------------------------------------------
+
+def test_modes_switch_and_bar_click(qapp, png):
+    w, got, _ = make([png])
+    w.set_mode("tools")
+    assert w.mode == "tools" and {t.fmt for t in w.slices} >= {"tool:compress", "tool:half"}
+    w.set_mode("actions")
+    assert [t.fmt for t in w.slices][:2] == ["act:send", "act:shelf"]
+    w.grab()  # paints the mode bar and records where each mode sits
+    rect = next(r for r, m in w._mode_rects if m == "convert")
+    click(w, rect.center())
+    assert w.mode == "convert" and got == []
+
+
+def test_action_does_not_fill_the_wheel(qapp, png):
+    w, got, gone = make([png])
+    w.set_mode("actions")
+    click(w, slice_pos(w, "act:path"))
+    assert got == [([png], "act:path")] and w.busy is None

@@ -1,0 +1,150 @@
+"""New formats, folder outputs, tools and copy/move, with the real tools."""
+
+import shutil
+import tarfile
+import zipfile
+
+import pytest
+
+from whirl import convert, fileops, formats
+from whirl.tools import TOOLS, actions_for, tools_for
+
+
+def ok(r):
+    assert r.status == "ok", r.message
+    return r.output
+
+
+def test_sniff_containers(tmp_path):
+    def z(name, members):
+        p = tmp_path / name
+        with zipfile.ZipFile(p, "w") as f:
+            for m, data in members.items():
+                f.writestr(m, data)
+        return p
+    assert formats.detect(z("a.bin", {"word/document.xml": "x"})).id == "docx"
+    assert formats.detect(z("b.bin", {"xl/workbook.xml": "x"})).id == "xlsx"
+    assert formats.detect(z("c.bin", {"ppt/presentation.xml": "x"})).id == "pptx"
+    assert formats.detect(z("d.bin", {"mimetype": "application/epub+zip"})).id == "epub"
+    assert formats.detect(z("e.bin", {"mimetype": "application/vnd.oasis.opendocument.spreadsheet"})).id == "ods"
+    assert formats.detect(z("f.zip", {"a.txt": "x"})).id == "zip"
+    ole = tmp_path / "t.xls"
+    ole.write_bytes(bytes.fromhex("d0cf11e0a1b11ae1") + b"\0" * 100)
+    assert formats.detect(ole).id == "xls"
+    assert formats.detect(ole.rename(tmp_path / "t.ppt")).id == "ppt"
+    rtf = tmp_path / "r.txt"
+    rtf.write_text("{\\rtf1 merhaba}")
+    assert formats.detect(rtf).id == "rtf"
+
+
+def test_text_verify(tmp_path):
+    good, bad = tmp_path / "a.vtt", tmp_path / "b.vtt"
+    good.write_text("WEBVTT\n\n00:00.000 --> 00:01.000\nçok güzel\n")
+    bad.write_bytes(b"\x00\x01binary")
+    assert formats.verify(good, "vtt") and formats.verify(good, "txt")
+    assert not formats.verify(bad, "txt") and not formats.verify(good, "html")
+
+
+def test_pdf_pages_become_a_folder(pdf):
+    out = ok(convert.convert(pdf, "jpg"))
+    assert out.is_dir() and out.name == "rapor JPG"
+    pages = sorted(out.iterdir())
+    assert len(pages) == 2 and all(formats.sniff(p) == "jpg" for p in pages)
+    assert "Birinci sayfa" in ok(convert.convert(pdf, "txt")).read_text()
+    again = ok(convert.convert(pdf, "jpg"))
+    assert again.name == "rapor JPG (1)"  # never merges into an existing folder
+
+
+def test_subtitles_round_trip(tmp_path):
+    srt = tmp_path / "film.srt"
+    srt.write_text("1\n00:00:01,000 --> 00:00:02,500\nMerhaba\n\n2\n00:00:03,000 --> 00:00:04,000\nDünya\n")
+    vtt = ok(convert.convert(srt, "vtt"))
+    assert vtt.read_text().startswith("WEBVTT\n\n00:00:01.000 --> 00:00:02.500\nMerhaba")
+    back = ok(convert.convert(vtt, "srt"))
+    assert back.read_text() == srt.read_text()
+    assert ok(convert.convert(srt, "txt")).read_text() == "Merhaba\n\nDünya\n"
+
+
+def test_tables(tmp_path):
+    csv = tmp_path / "t.csv"
+    csv.write_text('ad,not\n"Ali, Veli",90\n')
+    assert ok(convert.convert(csv, "tsv")).read_text() == 'ad\tnot\nAli, Veli\t90\n'
+
+
+@pytest.mark.skipif(not shutil.which("bsdtar"), reason="bsdtar yok")
+def test_archives(tmp_path):
+    src = tmp_path / "paket.zip"
+    with zipfile.ZipFile(src, "w") as z:
+        z.writestr("ic/a.txt", "merhaba")
+    gz = ok(convert.convert(src, "gz"))
+    assert gz.name == "paket.tar.gz"
+    with tarfile.open(gz) as t:
+        assert t.extractfile("ic/a.txt").read() == b"merhaba"
+    z2 = ok(convert.convert(gz, "zip"))
+    assert z2.name == "paket (1).zip" and zipfile.ZipFile(z2).read("ic/a.txt") == b"merhaba"
+
+
+def test_svg_to_jpg(tmp_path):
+    svg = tmp_path / "logo.svg"
+    svg.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20" fill="teal"/></svg>')
+    assert formats.sniff(ok(convert.convert(svg, "jpg"))) == "jpg"
+
+
+def test_image_tools(png):
+    before = png.read_bytes()
+    small = ok(convert.convert(png, "tool:half"))
+    assert small.name == "foto (küçük).png"
+    import subprocess
+    size = subprocess.run(["magick", "identify", "-format", "%wx%h", str(small)], capture_output=True, text=True).stdout
+    assert size == "32x24"
+    assert ok(convert.convert(png, "tool:compress")).name == "foto (sıkıştırılmış).png"
+    rotated = ok(convert.convert(png, "tool:rotate"))
+    assert subprocess.run(["magick", "identify", "-format", "%wx%h", str(rotated)],
+                          capture_output=True, text=True).stdout == "48x64"
+    out = ok(convert.convert([png, small], "tool:topdf"))
+    assert formats.sniff(out) == "pdf" and out.name == "foto (pdf).pdf"
+    assert png.read_bytes() == before
+
+
+def test_pdf_tools(pdf):
+    split = ok(convert.convert(pdf, "tool:pdf-split"))
+    pages = sorted(split.iterdir())
+    assert split.is_dir() and len(pages) == 2
+    merged = ok(convert.convert(pages, "tool:pdf-merge"))
+    assert formats.sniff(merged) == "pdf"
+    assert formats.sniff(ok(convert.convert(pdf, "tool:pdf-compress"))) == "pdf"
+
+
+@pytest.mark.parametrize("tool,fmt", [("tool:mute", "mp4"), ("tool:frame", "png"), ("tool:video-rotate", "mp4"),
+                                      ("tool:video-compress", "mp4")])
+def test_video_tools(video, tool, fmt):
+    assert formats.sniff(ok(convert.convert(video, tool))) == fmt
+
+
+@pytest.mark.parametrize("tool,fmt", [("tool:normalize", "mp3"), ("tool:strip", "mp3"),
+                                      ("tool:audio-compress", "mp3")])
+def test_audio_tools(video, tool, fmt):
+    mp3 = ok(convert.convert(video, "mp3"))
+    assert formats.sniff(ok(convert.convert(mp3, tool))) == fmt
+
+
+def test_zip_and_menus(png, pdf):
+    out = ok(convert.convert([png, pdf], "tool:zip"))
+    assert out.name == "Arşiv.zip" and sorted(zipfile.ZipFile(out).namelist()) == ["foto.png", "rapor.pdf"]
+    assert {t.fmt for t in tools_for(["png"])} == {"tool:compress", "tool:half", "tool:rotate", "tool:topdf"}
+    assert "tool:pdf-merge" not in {t.fmt for t in tools_for(["pdf"])}
+    assert "tool:pdf-merge" in {t.fmt for t in tools_for(["pdf", "pdf"])}
+    assert tools_for(["png", "pdf"]) == []
+    assert [a.fmt for a in actions_for(2)][-1] == "tool:zip" and TOOLS["tool:zip"].group
+
+
+def test_copy_and_move_never_overwrite(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir(), b.mkdir()
+    f = a / "x.txt"
+    f.write_text("yeni")
+    (b / "x.txt").write_text("eski")
+    assert fileops.copy_to(f, b).name == "x (1).txt"
+    moved = fileops.move_to(f, b)
+    assert moved.name == "x (2).txt" and not f.exists() and moved.read_text() == "yeni"
+    assert (b / "x.txt").read_text() == "eski"

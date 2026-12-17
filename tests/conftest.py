@@ -34,3 +34,15 @@ def video(tmp_path) -> Path:
 def qapp():
     from PySide6.QtWidgets import QApplication
     return QApplication.instance() or QApplication([])
+
+
+@pytest.fixture
+def pdf(tmp_path) -> Path:
+    """Two pages with real text, so pdftotext has something to read."""
+    if not shutil.which("magick") or not shutil.which("gs"):
+        pytest.skip("ImageMagick/Ghostscript yok")
+    p = tmp_path / "rapor.pdf"
+    ps = tmp_path / "r.ps"
+    ps.write_text("%!PS\n/Helvetica findfont 24 scalefont setfont\n"
+                  "72 700 moveto (Birinci sayfa) show showpage\n72 700 moveto (Ikinci sayfa) show showpage\n")
+    return _make(["gs", "-q", "-dSAFER", "-dBATCH", "-dNOPAUSE", "-sDEVICE=pdfwrite", f"-sOutputFile={p}", str(ps)], p)

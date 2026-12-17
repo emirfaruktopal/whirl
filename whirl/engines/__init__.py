@@ -4,10 +4,12 @@ Add a tool: subclass Engine in its own module, append an instance here, add a te
 """
 
 from whirl.engines.base import Engine
+from whirl.engines.documents import Archives, LibreOffice, Pandoc, PdfToEpub, Poppler, Subtitles, Tables
 from whirl.engines.ffmpeg import FFmpeg
-from whirl.engines.imagemagick import ImageMagick, ImageMagickPdf
+from whirl.engines.imagemagick import ImageMagick
 from whirl.engines.rsvg import Rsvg
 
-ENGINES: list[Engine] = [Rsvg(), ImageMagick(), ImageMagickPdf(), FFmpeg()]
+ENGINES: list[Engine] = [Rsvg(), ImageMagick(), FFmpeg(), Poppler(), Subtitles(), Tables(), Pandoc(),
+                         PdfToEpub(), LibreOffice(), Archives()]
 
 __all__ = ["ENGINES", "Engine"]

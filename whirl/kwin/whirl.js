@@ -1,27 +1,37 @@
 // Whirl KWin script. KWin sees every key and the real cursor, which a Wayland app
-// cannot; it catches a lone Shift tap and tells Whirl where, and over which window.
+// cannot; it catches a lone Shift, Ctrl or Alt tap and tells Whirl which, where, and
+// over which window.
 // kglobalacceld fires a modifier-only shortcut on release when no other key came
 // in between, so typing capitals (Shift+A) never triggers it.
 
-function send(method) {
+function send(mode) {
     var w = workspace.activeWindow;
     var s = workspace.activeScreen;
     var c = workspace.cursorPos;
-    callDBus("org.whirl.Whirl", "/Whirl", "org.whirl.Whirl", method,
+    callDBus("org.whirl.Whirl", "/Whirl", "org.whirl.Whirl", "Wheel", mode,
              w ? String(w.resourceClass) : "", w ? w.pid : 0,
              c.x - s.geometry.x, c.y - s.geometry.y, s.name);
 }
 
-registerShortcut("whirl-open", "Whirl: open the wheel for the selected files", "Shift", function () {
-    var w = workspace.activeWindow;
-    if (!w) return;
-    var cls = String(w.resourceClass);
-    // Only where Whirl can read a selection, so Shift stays harmless everywhere else.
-    if (/dolphin/i.test(cls) || cls === "whirl") send("Shift");
+// Shift: convert, Ctrl: tools, Alt: actions. Ctrl+click or Alt+drag stay as they are:
+// a pointer press between key press and release cancels a modifier-only shortcut.
+[["whirl-open", "convert", "Shift"],
+ ["whirl-tools", "tools", "Control"],
+ ["whirl-actions", "actions", "Alt"]].forEach(function (s) {
+    registerShortcut(s[0], "Whirl: " + s[1] + " wheel for the selected files", s[2], function () {
+        var w = workspace.activeWindow;
+        if (!w) return;
+        var cls = String(w.resourceClass);
+        // Only where Whirl can read a selection, so the keys stay harmless everywhere else.
+        if (/dolphin/i.test(cls) || cls === "whirl") send(s[1]);
+    });
 });
 
 // Give the wheel keyboard focus when it appears (focus stealing prevention would
-// otherwise keep it on Dolphin, and Esc/arrow keys would not reach it).
+// otherwise keep it on Dolphin, and Esc/arrow keys would not reach it). Keep the
+// shelf above other windows: a Wayland client cannot ask for that itself.
 workspace.windowAdded.connect(function (w) {
-    if (String(w.resourceClass) === "whirl" && w.caption === "Whirl wheel") workspace.activeWindow = w;
+    if (String(w.resourceClass) !== "whirl") return;
+    if (w.caption === "Whirl wheel") workspace.activeWindow = w;
+    if (w.caption === "Whirl rafı") w.keepAbove = true;
 });

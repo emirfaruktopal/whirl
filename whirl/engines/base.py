@@ -7,7 +7,10 @@ progress and publishing belong to whirl/convert.py, so adding a tool stays small
 from __future__ import annotations
 
 import shutil
+import sys
 from pathlib import Path
+
+HELPER = [sys.executable, str(Path(__file__).parent.parent / "helpers.py")]
 
 
 class Engine:
@@ -21,6 +24,10 @@ class Engine:
 
     def targets(self, src: str) -> frozenset[str]:
         return self.conversions.get(src, frozenset())
+
+    def multi(self, src: str, dst: str) -> bool:
+        """True when the output is a folder of files (every page of a PDF)."""
+        return False
 
     def command(self, src: Path, dst: Path, src_fmt: str, dst_fmt: str) -> list[str]:
         raise NotImplementedError

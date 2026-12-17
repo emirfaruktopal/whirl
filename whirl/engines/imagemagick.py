@@ -4,8 +4,8 @@ from pathlib import Path
 
 from whirl.engines.base import Engine
 
-_OUT = frozenset({"png", "jpg", "webp", "avif", "tiff", "gif", "bmp", "ico"})
-_IN = ("png", "jpg", "webp", "avif", "tiff", "gif", "bmp", "ico", "heic")
+_OUT = frozenset({"png", "jpg", "webp", "avif", "tiff", "gif", "bmp", "ico", "heic", "pdf"})
+_IN = ("png", "jpg", "webp", "avif", "tiff", "gif", "bmp", "ico", "heic", "svg")
 _ANIMATED = {"gif", "webp"}  # only these keep every frame
 _NO_ALPHA = {"jpg", "bmp"}
 
@@ -19,23 +19,14 @@ class ImageMagick(Engine):
     def command(self, src, dst, src_fmt, dst_fmt):
         # Absolute paths with an explicit output coder: a file called "msl:x" or "-x"
         # can never be read as a coder or an option.
-        source = str(Path(src).resolve())
-        if dst_fmt not in _ANIMATED or src_fmt == "pdf":
+        source = f"{src_fmt.upper()}:{Path(src).resolve()}"
+        if dst_fmt not in _ANIMATED:
             source += "[0]"
-        argv = ["magick"] + (["-density", "150"] if src_fmt == "pdf" else []) + [source]
+        argv = ["magick", source]
         if dst_fmt in _NO_ALPHA:
             argv += ["-background", "white", "-alpha", "remove", "-alpha", "off"]
         if dst_fmt == "ico":
             argv += ["-define", "icon:auto-resize=256,128,64,48,32,16"]
-        if dst_fmt == "jpg":
+        if dst_fmt in ("jpg", "heic", "avif", "webp"):
             argv += ["-quality", "90"]
         return argv + [f"{dst_fmt.upper()}:{Path(dst).resolve()}"]
-
-
-class ImageMagickPdf(ImageMagick):
-    """First PDF page to an image; ImageMagick reads PDF through Ghostscript."""
-
-    name = "ImageMagick + Ghostscript"
-    binaries = ("magick", "gs")
-    package = "ghostscript"
-    conversions = {"pdf": frozenset({"png", "jpg", "webp"})}

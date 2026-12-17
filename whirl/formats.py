@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -13,6 +14,7 @@ class Format:
     category: str
     extensions: tuple[str, ...]
     mime: str  # for theme icons
+    text: bool = False  # plain text: verified by decoding, magic bytes cannot tell
 
 
 FORMATS: dict[str, Format] = {f.id: f for f in [
@@ -35,15 +37,68 @@ FORMATS: dict[str, Format] = {f.id: f for f in [
     Format("mp3", "MP3", "audio", ("mp3",), "audio/mpeg"),
     Format("wav", "WAV", "audio", ("wav",), "audio/x-wav"),
     Format("flac", "FLAC", "audio", ("flac",), "audio/flac"),
-    Format("aac", "AAC", "audio", ("aac", "m4a"), "audio/aac"),
+    Format("m4a", "M4A", "audio", ("m4a",), "audio/mp4"),
+    Format("aac", "AAC", "audio", ("aac",), "audio/aac"),
     Format("ogg", "OGG", "audio", ("ogg", "oga"), "audio/ogg"),
     Format("opus", "OPUS", "audio", ("opus",), "audio/ogg"),
+    Format("aiff", "AIFF", "audio", ("aiff", "aif"), "audio/x-aiff"),
+    Format("wma", "WMA", "audio", ("wma",), "audio/x-ms-wma"),
+    Format("wmv", "WMV", "video", ("wmv",), "video/x-ms-wmv"),
+    Format("docx", "DOCX", "document", ("docx",),
+           "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+    Format("doc", "DOC", "document", ("doc",), "application/msword"),
+    Format("pages", "PAGES", "document", ("pages",), "application/x-iwork-pages-sffpages"),
+    Format("rtf", "RTF", "document", ("rtf",), "application/rtf"),
+    Format("md", "MD", "document", ("md", "markdown"), "text/markdown", True),
+    Format("txt", "TXT", "document", ("txt",), "text/plain", True),
+    Format("html", "HTML", "document", ("html", "htm"), "text/html", True),
+    Format("epub", "EPUB", "document", ("epub",), "application/epub+zip"),
+    Format("pptx", "PPTX", "slides", ("pptx",),
+           "application/vnd.openxmlformats-officedocument.presentationml.presentation"),
+    Format("ppt", "PPT", "slides", ("ppt",), "application/vnd.ms-powerpoint"),
+    Format("xlsx", "XLSX", "sheet", ("xlsx",), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+    Format("xls", "XLS", "sheet", ("xls",), "application/vnd.ms-excel"),
+    Format("ods", "ODS", "sheet", ("ods",), "application/vnd.oasis.opendocument.spreadsheet"),
+    Format("csv", "CSV", "sheet", ("csv",), "text/csv", True),
+    Format("tsv", "TSV", "sheet", ("tsv",), "text/tab-separated-values", True),
+    Format("srt", "SRT", "subtitle", ("srt",), "application/x-subrip", True),
+    Format("vtt", "VTT", "subtitle", ("vtt",), "text/vtt", True),
+    Format("zip", "ZIP", "archive", ("zip",), "application/zip"),
+    Format("tar", "TAR", "archive", ("tar",), "application/x-tar"),
+    Format("gz", "TAR.GZ", "archive", ("tar.gz", "tgz", "gz"), "application/x-compressed-tar"),
+    Format("rar", "RAR", "archive", ("rar",), "application/vnd.rar"),
 ]}
+# Containers whose magic bytes fit several formats; the extension picks the member.
+FAMILY = {"asf": ("wmv", "wma"), "ole": ("doc", "xls", "ppt"), "iwork": ("pages",)}
 _BY_EXT = {e: f for f in FORMATS.values() for e in f.extensions}
 
 
 def by_extension(path: str | Path) -> Format | None:
     return _BY_EXT.get(Path(path).suffix.lower().lstrip("."))
+
+
+def out_name(path: Path) -> str:
+    """File name without its format extension ("a.tar.gz" -> "a")."""
+    name = path.name
+    return name[:-7] if name.lower().endswith(".tar.gz") else path.stem
+
+
+def _zip_kind(path) -> str:
+    try:
+        with zipfile.ZipFile(path) as z:
+            names = set(z.namelist())
+            mime = z.read("mimetype")[:64] if "mimetype" in names else b""
+    except (zipfile.BadZipFile, OSError, KeyError, RuntimeError):
+        return "zip"
+    if mime.startswith(b"application/epub+zip"):
+        return "epub"
+    if b"opendocument.spreadsheet" in mime:
+        return "ods"
+    for marker, kind in (("word/document.xml", "docx"), ("xl/workbook.xml", "xlsx"),
+                         ("ppt/presentation.xml", "pptx"), ("Index/Document.iwa", "iwork"), ("index.xml", "iwork")):
+        if marker in names:
+            return kind
+    return "zip"
 
 
 def sniff(path: str | Path) -> str | None:
@@ -54,6 +109,22 @@ def sniff(path: str | Path) -> str | None:
     except OSError:
         return None
     h = head[:16]
+    if h[:4] == b"PK\x03\x04":
+        return _zip_kind(path)
+    if h[:8] == bytes.fromhex("d0cf11e0a1b11ae1"):
+        return "ole"
+    if h == bytes.fromhex("3026b2758e66cf11a6d900aa0062ce6c"):
+        return "asf"
+    if h[:7] == b"Rar!\x1a\x07":
+        return "rar"
+    if h[:2] == b"\x1f\x8b":
+        return "gz"
+    if head[257:262] == b"ustar":
+        return "tar"
+    if h[:5] == b"{\\rtf":
+        return "rtf"
+    if h[:4] == b"FORM" and h[8:12] in (b"AIFF", b"AIFC"):
+        return "aiff"
     if h.startswith(b"\x89PNG\r\n\x1a\n"):
         return "png"
     if h.startswith(b"\xff\xd8\xff"):
@@ -69,7 +140,7 @@ def sniff(path: str | Path) -> str | None:
         if brand == b"qt  ":
             return "mov"
         if brand in (b"M4A ", b"M4B "):
-            return "aac"
+            return "m4a"
         return "mp4"
     if h[:4] in (b"II*\x00", b"MM\x00*"):
         return "tiff"
@@ -100,4 +171,40 @@ def sniff(path: str | Path) -> str | None:
 def detect(path: str | Path) -> Format | None:
     """Content wins over the extension; a renamed file is still handled right."""
     sniffed = sniff(path)
-    return FORMATS[sniffed] if sniffed else by_extension(path)
+    ext = by_extension(path)
+    if sniffed in FAMILY:
+        family = FAMILY[sniffed]
+        return ext if ext and ext.id in family else FORMATS[family[0]]
+    if sniffed:
+        return FORMATS[sniffed]
+    return ext
+
+
+def _text(head: bytes) -> str | None:
+    if b"\x00" in head:
+        return None
+    try:
+        return head.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:  # a multi-byte character cut at the 4 KiB edge is fine
+        return head[:exc.start].decode("utf-8-sig") if exc.start > len(head) - 4 else None
+
+
+def verify(path: str | Path, fmt: str) -> bool:
+    """Does this freshly written file really hold `fmt`?"""
+    got = sniff(path)
+    if got == fmt or fmt in FAMILY.get(got, ()):
+        return True
+    if not FORMATS[fmt].text or got is not None:
+        return False
+    try:
+        with open(path, "rb") as fh:
+            text = _text(fh.read(4096))
+    except OSError:
+        return False
+    if text is None:
+        return False
+    if fmt == "vtt":
+        return text.startswith("WEBVTT")
+    if fmt == "html":
+        return "<" in text
+    return True

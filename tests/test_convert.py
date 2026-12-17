@@ -21,11 +21,19 @@ def test_image_output_is_really_that_format_and_original_untouched(png, fmt):
     assert digest(png) == before
 
 
-@pytest.mark.parametrize("fmt", ["mkv", "webm", "avi", "mov", "gif", "mp3", "wav", "flac", "aac", "ogg", "opus"])
+@pytest.mark.parametrize("fmt", ["mkv", "webm", "avi", "mov", "wmv", "gif", "mp3"])
 def test_video_conversions(video, fmt):
     r = convert.convert(video, fmt)
     assert r.status == "ok", r.message
-    assert formats.sniff(r.output) == fmt
+    assert formats.detect(r.output).id == fmt
+
+
+@pytest.mark.parametrize("fmt", ["m4a", "wav", "flac", "aac", "ogg", "opus", "aiff", "wma"])
+def test_audio_conversions(video, fmt):
+    mp3 = convert.convert(video, "mp3").output
+    r = convert.convert(mp3, fmt)
+    assert r.status == "ok", r.message
+    assert formats.detect(r.output).id == fmt
 
 
 def test_never_overwrites(png):
