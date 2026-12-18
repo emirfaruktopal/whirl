@@ -26,6 +26,7 @@ Thank you for considering contributing to `whirl`. All contributors and maintain
 * `whirl/app.py` — Entry point, single instance over D-Bus, tray icon, and wiring of the wheels to conversions and actions.
 * `whirl/kwin/whirl.js` and `whirl/kwin.py` — KWin script that registers lone Shift, Ctrl and Alt, and the D-Bus service it calls.
 * `whirl/selection.py` — Reads copied files from the clipboard (any file manager) and the Dolphin selection through its Copy action.
+* `whirl/x11keys.py` — Lone Shift/Ctrl/Alt taps on X11 (RECORD), and Ctrl+C into the file manager (XTEST).
 * `whirl/distro.py` — Package names and install commands per distribution.
 * `whirl/formats.py` — Format catalogue, magic-byte detection and output verification.
 * `whirl/engines/` — One class per external tool (ImageMagick, FFmpeg, librsvg, Poppler, LibreOffice, Pandoc, bsdtar, and pure-Python subtitles and tables).

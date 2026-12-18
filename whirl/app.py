@@ -10,12 +10,12 @@ import sys
 import threading
 from pathlib import Path
 
-from PySide6.QtCore import QFile, QObject, QSettings, Qt, QTimer, Signal
+from PySide6.QtCore import QFile, QMimeData, QObject, QSettings, Qt, QTimer, Signal
 from PySide6.QtDBus import QDBusConnection, QDBusMessage
 from PySide6.QtGui import QActionGroup, QCursor, QGuiApplication, QIcon
 from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMenu, QSystemTrayIcon
 
-from whirl import __version__, convert, distro, fileops, kwin, notify, selection
+from whirl import __version__, convert, distro, fileops, kwin, notify, selection, x11keys
 from whirl.tools import TOOLS, terminal
 
 ICON = Path(__file__).with_name("whirl.svg")
@@ -41,6 +41,7 @@ class Bridge(QObject):
     selected = Signal(list, int, int, str, str, bool)  # files, x, y, screen, mode, from Dolphin
     failed = Signal(str)
     action = Signal(str, list)  # notification action, ok results
+    tap = Signal(object)  # x11keys.Tap
 
 
 class Whirl(QObject):
@@ -78,6 +79,12 @@ class Whirl(QObject):
         service.open_files.connect(lambda files: self.overlay.show_wheel([Path(f) for f in files]))
 
         self.shift_ready = self.kde and kwin.load_script()
+        self.x11 = None
+        if not self.shift_ready and QGuiApplication.platformName() == "xcb" and x11keys.available():
+            self.x11 = x11keys.Listener(self.bridge.tap.emit)
+            self.bridge.tap.connect(self.on_x11_tap)
+            self.x11.start()
+            self.shift_ready = True
         self.overlay.wheel.keys = self.shift_ready
         self.tray = self.make_tray()
         app.aboutToQuit.connect(self.shutdown)
@@ -154,6 +161,50 @@ class Whirl(QObject):
                 self._reading = False
 
         threading.Thread(target=read, daemon=True).start()
+
+    def on_x11_tap(self, tap) -> None:
+        if self.overlay.isVisible():
+            return self.on_wheel(tap.mode, tap.window_class, tap.pid, -1, -1, "")
+        if not (tap.desktop or x11keys.FILE_MANAGERS.search(tap.window_class)) or self._reading:
+            return
+        if tap.dragging:  # Ctrl+C now would change the drop; wait for the drag instead
+            return self.overlay.show_wheel([], *self._cursor(), tap.mode)
+        # The selection of an X11 file manager cannot be read, but it copies on Ctrl+C:
+        # copy, read the files, then give the clipboard back what it held.
+        self._reading = True
+        clip = QGuiApplication.clipboard()
+        old = clip.mimeData()
+        saved = {f: old.data(f) for f in old.formats()} if old else {}
+        changed = False
+        timer = QTimer(self)
+        timer.setSingleShot(True)
+
+        def on_change():
+            nonlocal changed
+            changed = True
+            finish()
+
+        def finish():
+            clip.dataChanged.disconnect(on_change)
+            timer.stop()
+            files = qt_clipboard_files() if changed else []
+            if changed:
+                back = QMimeData()
+                for f, data in saved.items():
+                    back.setData(f, data)
+                clip.setMimeData(back)
+            self._reading = False
+            self.overlay.show_wheel(files, *self._cursor(), tap.mode, prompt=True)
+
+        clip.dataChanged.connect(on_change)
+        timer.timeout.connect(finish)
+        timer.start(800)  # nothing selected: no copy happens
+        self.x11.copy()
+
+    def _cursor(self) -> tuple:
+        pos = QCursor.pos()
+        scr = QGuiApplication.screenAt(pos) or QGuiApplication.primaryScreen()
+        return pos.x() - scr.geometry().x(), pos.y() - scr.geometry().y(), scr.name()
 
     def _selected(self, files: list, x: int, y: int, screen: str, mode: str, dolphin: bool) -> None:
         if not files and not dolphin and QGuiApplication.platformName() == "xcb":

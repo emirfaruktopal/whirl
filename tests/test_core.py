@@ -88,3 +88,20 @@ def test_clipboard_files_from_any_file_manager(monkeypatch, tmp_path):
     assert selection.clipboard_files() == [f]  # missing files dropped, "copy" line skipped
     monkeypatch.setattr(selection, "clipboard_types", lambda: ["text/plain"])
     assert selection.clipboard_files() == []
+
+
+def test_x11_lone_modifier_taps():
+    from whirl.x11keys import Tracker
+    t = Tracker()
+    assert t.event("press", 50, "Shift_L") is None and t.event("release", 50, "Shift_L") == "convert"
+    t.event("press", 50, "Shift_L"); t.event("press", 38, None); t.event("release", 38, None)
+    assert t.event("release", 50, "Shift_L") is None  # Shift+A
+    t.event("press", 37, "Control_L"); t.event("button", 1); t.event("button_up", 1)
+    assert t.event("release", 37, "Control_L") is None  # Ctrl+click
+    t.event("press", 37, "Control_L"); t.event("press", 50, "Shift_L"); t.event("release", 50, "Shift_L")
+    assert t.event("release", 37, "Control_L") is None  # two modifiers together
+    t.event("button", 1)  # a drag: the tap still counts, and is marked as dragging
+    t.event("press", 64, "Alt_L")
+    assert t.event("release", 64, "Alt_L") == "actions" and t.dragging
+    t.event("button_up", 1)
+    assert not t.dragging

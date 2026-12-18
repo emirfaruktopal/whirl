@@ -11,10 +11,11 @@ A radial file converter and action wheel for Linux desktops.
 | Desktop | Open the wheel | Files come from |
 | :--- | :--- | :--- |
 | KDE Plasma 6 | Tap **Shift**, **Ctrl** or **Alt** alone over a file manager or the desktop | Dolphin: the selection. Other file managers: files copied with `Ctrl+C` |
-| GNOME, Cinnamon, XFCE, MATE, Budgie, Hyprland, Sway, … | A keyboard shortcut you assign to `whirl --wheel convert` (and `tools`, `actions`) | Files copied with `Ctrl+C` in any file manager |
+| XFCE, Cinnamon, MATE and other X11 sessions | Tap **Shift**, **Ctrl** or **Alt** alone over a file manager or the desktop (needs `python-xlib`) | The selection: `whirl` presses `Ctrl+C` for you, reads the files and puts the clipboard back |
+| GNOME, Budgie, Hyprland, Sway and other Wayland sessions | A keyboard shortcut you assign to `whirl --wheel convert` (and `tools`, `actions`) | Files copied with `Ctrl+C` in any file manager |
 | Everywhere | Right-click a file → Open With → Whirl, or click the tray icon | The file you opened, or files dragged onto the wheel |
 
-When the wheel opens without files, it shows "Buraya bırakın" (drop here): drag files onto it from any file manager. Lone modifier keys are only available on KDE Plasma, because other Wayland desktops do not let applications watch the keyboard; `whirl` deliberately does not read `/dev/input`, which would need permission to see every keystroke.
+When the wheel opens without files, it shows "Buraya bırakın" (drop here): drag files onto it from any file manager. Lone modifier keys work on KDE Plasma and on X11, where the RECORD and XTEST extensions are open to every application. Other Wayland desktops do not let applications watch the keyboard; `whirl` deliberately does not read `/dev/input`, which would need permission to see every keystroke.
 
 ## Installation
 
