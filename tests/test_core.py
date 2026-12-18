@@ -105,3 +105,34 @@ def test_x11_lone_modifier_taps():
     assert t.event("release", 64, "Alt_L") == "actions" and t.dragging
     t.event("button_up", 1)
     assert not t.dragging
+
+
+def test_compositor_active_window(monkeypatch, tmp_path):
+    from whirl import compositor
+    answers = {
+        "activewindow": {"class": "thunar", "pid": 42},
+        "cursorpos": {"x": 2100, "y": 300},
+        "get_tree": {"nodes": [{"nodes": [{"focused": False, "app_id": "foot"},
+                                          {"focused": True, "app_id": None, "pid": 7,
+                                           "window_properties": {"class": "Nemo"}}]}]},
+    }
+    monkeypatch.setattr(compositor, "_json", lambda argv: answers[next(a for a in argv if a in answers)])
+    monkeypatch.delenv("SWAYSOCK", raising=False)
+    monkeypatch.setenv("HYPRLAND_INSTANCE_SIGNATURE", "x")
+    assert compositor.active_window() == compositor.Window("thunar", 42, 2100, 300)
+    monkeypatch.delenv("HYPRLAND_INSTANCE_SIGNATURE")
+    monkeypatch.setenv("SWAYSOCK", "/run/sway.sock")
+    assert compositor.active_window() == compositor.Window("Nemo", 7)  # no cursor: screen centre
+
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "sway")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    (tmp_path / "sway").mkdir()
+    (tmp_path / "sway" / "config").write_text("set $mod Mod4\n")
+    assert not compositor.hooked()
+    (tmp_path / "sway" / "config").write_text(f"include {tmp_path}/sway/whirl.conf\n")
+    assert compositor.hooked()
+    monkeypatch.delenv("SWAYSOCK")
+    monkeypatch.setenv("HYPRLAND_INSTANCE_SIGNATURE", "x")
+    (tmp_path / "hypr").mkdir()
+    (tmp_path / "hypr" / "hyprland.lua").write_text(f'pcall(dofile, "{tmp_path}/hypr/whirl.lua")\n')
+    assert compositor.hooked()

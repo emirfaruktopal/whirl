@@ -12,10 +12,12 @@ A radial file converter and action wheel for Linux desktops.
 | :--- | :--- | :--- |
 | KDE Plasma 6 | Tap **Shift**, **Ctrl** or **Alt** alone over a file manager or the desktop | Dolphin: the selection. Other file managers: files copied with `Ctrl+C` |
 | XFCE, Cinnamon, MATE and other X11 sessions | Tap **Shift**, **Ctrl** or **Alt** alone over a file manager or the desktop (needs `python-xlib`) | The selection: `whirl` presses `Ctrl+C` for you, reads the files and puts the clipboard back |
-| GNOME, Budgie, Hyprland, Sway and other Wayland sessions | A keyboard shortcut you assign to `whirl --wheel convert` (and `tools`, `actions`) | Files copied with `Ctrl+C` in any file manager |
+| Sway, Hyprland | Tap **Shift**, **Ctrl** or **Alt** alone over a file manager | Dolphin: the selection. Other file managers: files copied with `Ctrl+C` |
+| GNOME | Tap **Shift** alone over a file manager or the desktop; choose Tools or Actions in the bar above the wheel | Files copied with `Ctrl+C` |
+| Other Wayland sessions (COSMIC, …) | A keyboard shortcut you assign to `whirl --wheel convert` (and `tools`, `actions`) | Files copied with `Ctrl+C` in any file manager |
 | Everywhere | Right-click a file → Open With → Whirl, or click the tray icon | The file you opened, or files dragged onto the wheel |
 
-When the wheel opens without files, it shows "Buraya bırakın" (drop here): drag files onto it from any file manager. Lone modifier keys work on KDE Plasma and on X11, where the RECORD and XTEST extensions are open to every application. Other Wayland desktops do not let applications watch the keyboard; `whirl` deliberately does not read `/dev/input`, which would need permission to see every keystroke.
+`./install.sh` detects the desktop and sets this up itself; nothing else needs configuring. When the wheel opens without files, it shows "Buraya bırakın" (drop here): drag files onto it from any file manager. Wayland desktops do not let applications watch the keyboard, so each desktop is hooked up through its own means (see How It Works); `whirl` deliberately does not read `/dev/input`, which would need permission to see every keystroke.
 
 ## Installation
 
@@ -47,9 +49,17 @@ whirl
 
 Installs for the current user to `~/.local/share/whirl`, with a `~/.local/bin/whirl` launcher, a menu entry ("Open With" for every supported format) and an autostart entry. `whirl` then starts at login and stays in the system tray when the desktop has one.
 
-### Setting the shortcuts outside KDE
+### What the installer changes per desktop
 
-Add custom shortcuts in your desktop's keyboard settings that run these commands; any free combination works, for example `Super+Shift+C`, `Super+Shift+T`, `Super+Shift+A`:
+- **Sway:** writes `~/.config/sway/whirl.conf` (starts `whirl`, binds the three keys, and floats the wheel over the other windows) and adds one `include` line to `~/.config/sway/config`. Run `swaymsg reload` or log in again.
+- **Hyprland:** writes `~/.config/hypr/whirl.lua` and adds one `pcall(dofile, …)` line to `hyprland.lua` (Hyprland 0.57 and later), or `whirl.conf` and one `source` line to `hyprland.conf` (older versions). Run `hyprctl reload`.
+- **GNOME:** installs a small Shell extension and enables it. Log out and back in once. It takes over GNOME's "locate pointer" key (sets it to Shift), because that is the only lone-key detection GNOME offers; uninstalling hands it back.
+
+`./install.sh --uninstall` removes all of these.
+
+### Setting the shortcuts on other desktops
+
+Where no lone-key hook exists, add custom shortcuts in your desktop's keyboard settings that run these commands; any free combination works, for example `Super+Shift+C`, `Super+Shift+T`, `Super+Shift+A`:
 
 ```sh
 whirl --wheel convert
@@ -57,10 +67,8 @@ whirl --wheel tools
 whirl --wheel actions
 ```
 
-- **GNOME:** Settings → Keyboard → View and Customize Shortcuts → Custom Shortcuts.
-- **Cinnamon / MATE / XFCE / Budgie:** Keyboard settings → Shortcuts → Add custom shortcut.
-- **Hyprland:** `bind = SUPER SHIFT, C, exec, whirl --wheel convert` in `hyprland.conf`.
-- **Sway / i3:** `bindsym $mod+Shift+c exec whirl --wheel convert` in the config.
+- **GNOME** (for Tools and Actions): Settings → Keyboard → View and Customize Shortcuts → Custom Shortcuts.
+- **Cinnamon / MATE / XFCE / Budgie** without `python-xlib`: Keyboard settings → Shortcuts → Add custom shortcut.
 
 Then copy files in your file manager (`Ctrl+C`) and press the shortcut. On Wayland the wheel opens in the middle of the screen; on X11 it opens at the cursor.
 
@@ -79,7 +87,7 @@ Restart `whirl` from the tray menu (`Çık`, then launch it again) to load the n
 ./install.sh --uninstall
 ```
 
-Removes the installed files, the autostart entry and the three KWin shortcuts (custom shortcuts you added in other desktops stay until you remove them). Settings in `~/.config/whirl` are left in place.
+Removes the installed files, the autostart entry, the three KWin shortcuts, the Sway/Hyprland lines and the GNOME extension (custom shortcuts you added yourself stay until you remove them). Settings in `~/.config/whirl` are left in place.
 
 ## Wheels
 
@@ -157,10 +165,10 @@ The theme can also be changed from the tray menu (`Tema`). The accent colour is 
 On Wayland an application cannot read the global keyboard or another application's selection, so `whirl` uses only what each desktop offers to every application:
 
 - **Files:** every file manager puts copied files on the clipboard as `text/uri-list` or `x-special/gnome-copied-files`; `whirl` reads them with `wl-paste` on Wayland and with Qt on X11. Drag and drop and "Open With" work the same way in every toolkit. Dolphin is the one file manager whose selection can be read directly: `whirl` runs its Copy action over D-Bus and puts the previous clipboard back (the copy may still appear in Plasma's clipboard history).
-- **Keys:** on KDE Plasma, a **KWin script** (`whirl/kwin/whirl.js`) registers lone Shift, Ctrl and Alt with `kglobalaccel`; when one is tapped over a file manager, KWin sends the key, the window and the cursor position over D-Bus. On X11, `whirl/x11keys.py` watches the keyboard with the RECORD extension and presses `Ctrl+C` in the file manager with XTEST. Elsewhere, the desktop's own shortcut runs `whirl --wheel`, which reaches the running instance over the D-Bus session bus.
+- **Keys:** on KDE Plasma, a **KWin script** (`whirl/kwin/whirl.js`) registers lone Shift, Ctrl and Alt with `kglobalaccel`; when one is tapped over a file manager, KWin sends the key, the window and the cursor position over D-Bus. On X11, `whirl/x11keys.py` watches the keyboard with the RECORD extension and presses `Ctrl+C` in the file manager with XTEST. On Sway and Hyprland, the compositor's own release bindings (`bindsym --release Shift_L`, `hl.bind("Shift_L", …, { release = true })`) fire only on a lone tap and call `whirl` over D-Bus with `gdbus`; `whirl` then asks `swaymsg` or `hyprctl` which window is in front. On GNOME, a Shell extension (`whirl/gnome/`) uses Mutter's lone-key detection for "locate pointer", which allows one key. Elsewhere, the desktop's own shortcut runs `whirl --wheel`, which reaches the running instance over the D-Bus session bus.
 - **Drawing:** the wheel is a transparent full-screen window on the screen that holds the cursor.
 
-On the Plasma desktop, the keys work too: copy desktop icons with `Ctrl+C` first, or drag an icon and tap the key, or drop it onto the empty wheel; the desktop's selection itself cannot be read. On KDE Plasma Wayland, these were tested: the lone keys with Dolphin, `whirl --wheel` with copied files, the drop prompt and "Open With". On XFCE (X11), the key listener was tested, and the copy-and-restore step with a simulated file manager; a full tap in Thunar was not. GNOME, Cinnamon, Hyprland and the Debian, Fedora and openSUSE package names have not been tested yet.
+On the Plasma desktop, the keys work too: copy desktop icons with `Ctrl+C` first, or drag an icon and tap the key, or drop it onto the empty wheel; the desktop's selection itself cannot be read. On KDE Plasma Wayland, these were tested: the lone keys with Dolphin, `whirl --wheel` with copied files, the drop prompt and "Open With". On XFCE (X11), the key listener was tested, and the copy-and-restore step with a simulated file manager; a full tap in Thunar was not. Sway 1.12 and Hyprland 0.57 were tested in a nested session with Dolphin: the lone keys (Ctrl only on Hyprland), Shift+A and Ctrl+C not opening a wheel, and dragging a file onto the wheel; on Sway, Shift+click also opens a wheel, and the wheel opens in the middle of the screen because Sway does not report the cursor position. Hyprland's older `hyprland.conf` lines, the GNOME extension, Cinnamon, and the Debian, Fedora and openSUSE package names have not been tested yet.
 
 ## Contributing
 

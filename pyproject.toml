@@ -22,7 +22,7 @@ build-backend = "setuptools.build_meta"
 packages = ["whirl", "whirl.engines", "whirl.ui"]
 
 [tool.setuptools.package-data]
-whirl = ["whirl.svg", "kwin/whirl.js"]
+whirl = ["whirl.svg", "kwin/whirl.js", "gnome/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

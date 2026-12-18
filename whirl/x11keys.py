@@ -1,12 +1,12 @@
 """Lone Shift/Ctrl/Alt taps on X11 desktops other than KDE (XFCE, Cinnamon, MATE, ...).
 
 X11 lets any client watch the keyboard with the RECORD extension and type with XTEST,
-so no special permission is needed. Wayland allows neither; there only KWin can do this.
+so no special permission is needed. Wayland allows neither; there the compositor
+itself has to catch the keys (whirl/kwin, whirl/gnome, whirl/compositor.py).
 """
 
 from __future__ import annotations
 
-import re
 import threading
 from dataclasses import dataclass
 from typing import Callable
@@ -22,8 +22,6 @@ except ImportError:  # python-xlib is optional
 
 MODES = {"Shift_L": "convert", "Shift_R": "convert", "Control_L": "tools", "Control_R": "tools",
          "Alt_L": "actions", "Alt_R": "actions"}
-FILE_MANAGERS = re.compile(r"dolphin|nautilus|thunar|nemo|caja|pcmanfm|krusader|doublecmd|spacefm|peony"
-                           r"|elementary\.files|dde-file-manager|konqueror|xfdesktop|whirl", re.I)
 
 
 @dataclass

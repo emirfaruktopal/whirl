@@ -53,6 +53,9 @@ def parse_uri_list(data: bytes) -> list[Path]:
 
 # ---- clipboard -------------------------------------------------------------
 
+# Window classes the lone-key taps react to; whirl/kwin and whirl/gnome keep a copy.
+FILE_MANAGERS = re.compile(r"dolphin|nautilus|thunar|nemo|caja|pcmanfm|krusader|doublecmd|spacefm|peony"
+                           r"|elementary\.files|dde-file-manager|konqueror|xfdesktop|whirl", re.I)
 # Every file manager puts copied files on the clipboard in one of these forms.
 FILE_TYPES = (URI_LIST, "x-special/gnome-copied-files", "x-special/KDE-copied-files")
 

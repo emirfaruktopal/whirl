@@ -1,6 +1,7 @@
 #!/bin/sh
 # Per-user install of Whirl from this checkout, on any distribution. Writes only
-# under ~/.local and ~/.config/autostart, and only files named whirl*.
+# under ~/.local and ~/.config, only files named whirl*, plus one line in an existing
+# Sway or Hyprland config, and on GNOME the enabled-extensions setting.
 # Uninstall: ./install.sh --uninstall
 set -eu
 SRC=$(cd "$(dirname "$0")" && pwd)
@@ -8,6 +9,39 @@ DATA=${XDG_DATA_HOME:-$HOME/.local/share}
 CONF=${XDG_CONFIG_HOME:-$HOME/.config}
 BIN=$HOME/.local/bin
 APP=$DATA/whirl
+SWAY=$CONF/sway/config
+HYPR=$CONF/hypr/hyprland.conf
+HYPR_LUA=$CONF/hypr/hyprland.lua
+SWAY_LINE="include $CONF/sway/whirl.conf"
+HYPR_LINE="source = $CONF/hypr/whirl.conf"
+HYPR_LUA_LINE="pcall(dofile, \"$CONF/hypr/whirl.lua\")"
+# A tap calls the running Whirl directly: starting Python per tap would be slow.
+TAP="gdbus call --session --dest org.whirl.Whirl --object-path /Whirl --method org.whirl.Whirl.Wheel"
+UUID=whirl@emirfaruktopal.github.io
+EXT=$DATA/gnome-shell/extensions/$UUID
+
+add_line() {  # file line
+    grep -qxF "$2" "$1" && return 0
+    [ -z "$(tail -c1 "$1")" ] || echo >> "$1"  # no newline at the end
+    echo "$2" >> "$1"
+}
+
+remove_line() {  # file line
+    [ -f "$1" ] && grep -qxF "$2" "$1" || return 0
+    grep -vxF "$2" "$1" > "$1.whirl-tmp" || true
+    cat "$1.whirl-tmp" > "$1" && rm -f "$1.whirl-tmp"
+}
+
+# Adds (+) or removes (-) the extension in org.gnome.shell enabled-extensions.
+gnome_enabled() {
+    command -v gsettings >/dev/null || return 0
+    current=$(gsettings get org.gnome.shell enabled-extensions 2>/dev/null) || return 0
+    new=$(python3 -c 'import ast, sys
+op, uuid, value = sys.argv[1:]
+names = [n for n in ast.literal_eval(value.removeprefix("@as ")) if n != uuid]
+print(names + [uuid] if op == "+" else names)' "$1" "$UUID" "$current")
+    gsettings set org.gnome.shell enabled-extensions "$new"
+}
 
 if [ "${1:-}" = "--uninstall" ]; then
     pkill -f "python3 -m whirl" 2>/dev/null || true
@@ -18,6 +52,19 @@ if [ "${1:-}" = "--uninstall" ]; then
         gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel \
             --method org.kde.KGlobalAccel.unregister kwin "$name" >/dev/null 2>&1 || true
     done
+    remove_line "$SWAY" "$SWAY_LINE"
+    remove_line "$HYPR" "$HYPR_LINE"
+    remove_line "$HYPR_LUA" "$HYPR_LUA_LINE"
+    rm -f "$CONF/sway/whirl.conf" "$CONF/hypr/whirl.conf" "$CONF/hypr/whirl.lua"
+    if [ -d "$EXT" ]; then
+        rm -rf "$EXT"
+        gnome_enabled -
+        # Hand "locate pointer" back to GNOME's defaults if the extension still holds it.
+        if [ "$(gsettings get org.gnome.mutter locate-pointer-key 2>/dev/null)" = "'Shift_L'" ]; then
+            gsettings reset org.gnome.mutter locate-pointer-key
+            gsettings reset org.gnome.desktop.interface locate-pointer
+        fi
+    fi
     echo "Whirl kaldırıldı."
     exit 0
 fi
@@ -57,9 +104,59 @@ cp "$SRC/whirl/whirl.svg" "$DATA/icons/hicolor/scalable/apps/whirl.svg"
 cp "$SRC/data/whirl.desktop" "$DATA/applications/whirl.desktop"
 cp "$SRC/data/whirl-autostart.desktop" "$CONF/autostart/whirl.desktop"
 command -v update-desktop-database >/dev/null && update-desktop-database "$DATA/applications" 2>/dev/null || true
+
+# Sway and Hyprland neither run XDG autostart nor let an app watch the keyboard, but
+# their own release bindings fire on a lone modifier tap.
+if [ -f "$SWAY" ]; then
+    {
+        echo "exec whirl"
+        echo "bindsym --release Shift_L exec $TAP convert tap 0 0 0 none"
+        echo "bindsym --release Control_L exec $TAP tools tap 0 0 0 none"
+        echo "bindsym --release Alt_L exec $TAP actions tap 0 0 0 none"
+        # A fullscreen window hides the windows behind it; float the wheel over them instead.
+        echo 'for_window [app_id="^whirl$" title="^Whirl wheel"] floating enable, fullscreen disable, border none, resize set width 100 ppt height 100 ppt, move position 0 0'
+        echo 'for_window [app_id="^whirl$" title="^Whirl rafı"] floating enable, sticky enable'
+    } > "$CONF/sway/whirl.conf"
+    add_line "$SWAY" "$SWAY_LINE"
+    echo "Sway: kısayollar eklendi (swaymsg reload ile hemen etkinleşir)"
+fi
+# Hyprland 0.57 and later read only hyprland.lua; older ones read hyprland.conf.
+if [ -f "$HYPR_LUA" ]; then
+    {
+        echo 'hl.on("hyprland.start", function() hl.exec_cmd("whirl") end)'
+        echo "hl.bind(\"Shift_L\", hl.dsp.exec_cmd(\"$TAP convert tap 0 0 0 none\"), { release = true })"
+        echo "hl.bind(\"Control_L\", hl.dsp.exec_cmd(\"$TAP tools tap 0 0 0 none\"), { release = true })"
+        echo "hl.bind(\"Alt_L\", hl.dsp.exec_cmd(\"$TAP actions tap 0 0 0 none\"), { release = true })"
+        # A fullscreen window hides the windows behind it; float the wheel over them instead.
+        echo 'hl.window_rule({ name = "whirl-wheel", match = { class = "whirl", title = "Whirl wheel.*" },'
+        echo '    float = true, suppress_event = "fullscreen", move = "0 0", size = "monitor_w monitor_h",'
+        echo '    no_anim = true, border_size = 0, rounding = 0, no_shadow = true, no_blur = true })'
+        echo 'hl.window_rule({ name = "whirl-shelf", match = { class = "whirl", title = "Whirl rafı.*" },'
+        echo '    float = true, pin = true })'
+    } > "$CONF/hypr/whirl.lua"
+    add_line "$HYPR_LUA" "$HYPR_LUA_LINE"
+    echo "Hyprland: kısayollar eklendi (hyprctl reload ile hemen etkinleşir)"
+fi
+if [ -f "$HYPR" ]; then
+    {
+        echo "exec-once = whirl"
+        echo "bindr = SHIFT, Shift_L, exec, $TAP convert tap 0 0 0 none"
+        echo "bindr = CTRL, Control_L, exec, $TAP tools tap 0 0 0 none"
+        echo "bindr = ALT, Alt_L, exec, $TAP actions tap 0 0 0 none"
+    } > "$CONF/hypr/whirl.conf"
+    add_line "$HYPR" "$HYPR_LINE"
+    echo "Hyprland (eski yapılandırma): kısayollar eklendi"
+fi
+if command -v gnome-shell >/dev/null; then
+    rm -rf "$EXT"
+    mkdir -p "$EXT"
+    cp "$SRC/whirl/gnome/metadata.json" "$SRC/whirl/gnome/extension.js" "$EXT/"
+    gnome_enabled +
+    echo "GNOME: Shift eklentisi kuruldu; etkinleşmesi için oturumu bir kez kapatıp açın"
+    if [ "$(gsettings get org.gnome.shell disable-user-extensions 2>/dev/null)" = "true" ]; then
+        echo "  Not: kullanıcı eklentileri kapalı; Uzantılar uygulamasından açın"
+    fi
+fi
+
 echo "Kuruldu. Başlatmak için: whirl  (oturum açılışında otomatik başlar)"
-case "${XDG_CURRENT_DESKTOP:-}" in
-    *KDE*) ;;
-    *) echo "Kısayol: masaüstü ayarlarınızda bir tuşa 'whirl --wheel convert' komutunu atayın" ;;
-esac
 case ":$PATH:" in *":$BIN:"*) ;; *) echo "Not: $BIN PATH içinde değil." ;; esac

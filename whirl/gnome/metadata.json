@@ -1,0 +1,7 @@
+{
+  "uuid": "whirl@emirfaruktopal.github.io",
+  "name": "Whirl",
+  "description": "Opens the Whirl wheel when Shift is tapped alone over a file manager.",
+  "shell-version": ["45", "46", "47", "48", "49", "50", "51"],
+  "url": "https://github.com/emirfaruktopal/whirl"
+}

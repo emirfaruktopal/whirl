@@ -10,12 +10,12 @@ import sys
 import threading
 from pathlib import Path
 
-from PySide6.QtCore import QFile, QMimeData, QObject, QSettings, Qt, QTimer, Signal
+from PySide6.QtCore import QFile, QMimeData, QObject, QPoint, QSettings, Qt, QTimer, Signal
 from PySide6.QtDBus import QDBusConnection, QDBusMessage
 from PySide6.QtGui import QActionGroup, QCursor, QGuiApplication, QIcon
 from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMenu, QSystemTrayIcon
 
-from whirl import __version__, convert, distro, fileops, kwin, notify, selection, x11keys
+from whirl import __version__, compositor, convert, distro, fileops, kwin, notify, selection, x11keys
 from whirl.tools import TOOLS, terminal
 
 ICON = Path(__file__).with_name("whirl.svg")
@@ -78,14 +78,14 @@ class Whirl(QObject):
         service.wheel.connect(self.on_wheel)
         service.open_files.connect(lambda files: self.overlay.show_wheel([Path(f) for f in files]))
 
-        self.shift_ready = self.kde and kwin.load_script()
+        self.shift_ready = (self.kde and kwin.load_script()) or compositor.hooked()
         self.x11 = None
         if not self.shift_ready and QGuiApplication.platformName() == "xcb" and x11keys.available():
             self.x11 = x11keys.Listener(self.bridge.tap.emit)
             self.bridge.tap.connect(self.on_x11_tap)
             self.x11.start()
             self.shift_ready = True
-        self.overlay.wheel.keys = self.shift_ready
+        self.overlay.wheel.keys = self.shift_ready and not compositor.gnome()  # GNOME: Shift only
         self.tray = self.make_tray()
         app.aboutToQuit.connect(self.shutdown)
         if not self.shift_ready and not self.settings.value("shortcut_hint_shown", False, bool):
@@ -142,6 +142,12 @@ class Whirl(QObject):
             else:
                 wheel.set_mode(mode)  # another key switches wheels, even mid-drag
             return
+        if window_class == "tap":  # a Sway or Hyprland binding: only over file managers
+            win = compositor.active_window()
+            if not win or not selection.FILE_MANAGERS.search(win.window_class):
+                return
+            window_class, pid = win.window_class, win.pid
+            x, y, screen = (win.x, win.y, "") if win.x is not None else (-1, -1, "")
         if self._reading:
             return
         self._reading = True
@@ -165,7 +171,7 @@ class Whirl(QObject):
     def on_x11_tap(self, tap) -> None:
         if self.overlay.isVisible():
             return self.on_wheel(tap.mode, tap.window_class, 0, -1, -1, "")
-        if not (tap.desktop or x11keys.FILE_MANAGERS.search(tap.window_class)) or self._reading:
+        if not (tap.desktop or selection.FILE_MANAGERS.search(tap.window_class)) or self._reading:
             return
         if tap.dragging:  # Ctrl+C now would change the drop; wait for the drag instead
             return self.overlay.show_wheel([], *self._cursor(), tap.mode)
@@ -209,6 +215,8 @@ class Whirl(QObject):
     def _selected(self, files: list, x: int, y: int, screen: str, mode: str, dolphin: bool) -> None:
         if x < 0:  # no position from the compositor: X11 knows the cursor, Wayland does not
             x, y, screen = self._cursor() if QGuiApplication.platformName() == "xcb" else (None, None, "")
+        elif not screen and (scr := QGuiApplication.screenAt(QPoint(x, y))):  # global (GNOME, Hyprland)
+            x, y, screen = x - scr.geometry().x(), y - scr.geometry().y(), scr.name()
         # Nothing selected in Dolphin may mean a drag in progress: wait invisibly for a
         # moment. Elsewhere show an empty wheel that files can be dragged onto.
         self.overlay.show_wheel(files, x, y, screen, mode, prompt=not dolphin)
