@@ -58,20 +58,16 @@ FILE_TYPES = (URI_LIST, "x-special/gnome-copied-files", "x-special/KDE-copied-fi
 
 
 def clipboard_files() -> list[Path]:
-    """Existing files copied (Ctrl+C) in any file manager, read without focus.
-
-    Wayland: wl-paste. X11: xclip or xsel when installed; otherwise the caller reads
-    Qt's clipboard, which works on X11 without focus."""
+    """Existing files copied (Ctrl+C) in any file manager, read without focus through
+    wl-paste. Elsewhere the caller reads Qt's clipboard once the wheel has focus."""
     data = None
     if os.environ.get("WAYLAND_DISPLAY") and shutil.which("wl-paste"):
         types = clipboard_types()
         mime = next((t for t in FILE_TYPES if t in types), None)
         data = _paste(mime) if mime else None
-    elif shutil.which("xclip"):
-        r = _run(["xclip", "-selection", "clipboard", "-o", "-t", URI_LIST])
-        data = r.stdout if r.returncode == 0 else None
     # gnome-copied-files starts with "copy" or "cut"; parse_uri_list skips that line.
     return [f for f in parse_uri_list(data or b"") if f.exists()]
+
 
 def _paste(mime: str) -> bytes | None:
     r = _run(["wl-paste", "--no-newline", "--type", mime])

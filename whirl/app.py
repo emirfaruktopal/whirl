@@ -164,7 +164,7 @@ class Whirl(QObject):
 
     def on_x11_tap(self, tap) -> None:
         if self.overlay.isVisible():
-            return self.on_wheel(tap.mode, tap.window_class, tap.pid, -1, -1, "")
+            return self.on_wheel(tap.mode, tap.window_class, 0, -1, -1, "")
         if not (tap.desktop or x11keys.FILE_MANAGERS.search(tap.window_class)) or self._reading:
             return
         if tap.dragging:  # Ctrl+C now would change the drop; wait for the drag instead
@@ -207,19 +207,14 @@ class Whirl(QObject):
         return pos.x() - scr.geometry().x(), pos.y() - scr.geometry().y(), scr.name()
 
     def _selected(self, files: list, x: int, y: int, screen: str, mode: str, dolphin: bool) -> None:
-        if not files and not dolphin and QGuiApplication.platformName() == "xcb":
-            files = qt_clipboard_files()  # X11 without xclip: Qt reads it without focus
         if x < 0:  # no position from the compositor: X11 knows the cursor, Wayland does not
-            pos = QCursor.pos()
-            scr = QGuiApplication.screenAt(pos) if QGuiApplication.platformName() == "xcb" else None
-            x, y, screen = (pos.x() - scr.geometry().x(), pos.y() - scr.geometry().y(), scr.name()) if scr \
-                else (None, None, "")
+            x, y, screen = self._cursor() if QGuiApplication.platformName() == "xcb" else (None, None, "")
         # Nothing selected in Dolphin may mean a drag in progress: wait invisibly for a
         # moment. Elsewhere show an empty wheel that files can be dragged onto.
         self.overlay.show_wheel(files, x, y, screen, mode, prompt=not dolphin)
         if not files and not dolphin:
-            # Wayland without wl-paste, or a compositor that refuses it (GNOME): a focused
-            # window may read the clipboard, so look again once the wheel has focus.
+            # X11, Wayland without wl-paste, or a compositor that refuses it (GNOME): a
+            # focused window may read the clipboard, so look again once the wheel has focus.
             QTimer.singleShot(300, self._late_clipboard)
 
     def _late_clipboard(self) -> None:

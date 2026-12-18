@@ -37,7 +37,11 @@ command -v rsvg-convert >/dev/null || missing="$missing librsvg"
 command -v gs >/dev/null || missing="$missing ghostscript"
 command -v bsdtar >/dev/null || missing="$missing libarchive"
 command -v notify-send >/dev/null || missing="$missing libnotify"
-if [ -n "${WAYLAND_DISPLAY:-}" ]; then command -v wl-paste >/dev/null || missing="$missing wl-clipboard"; fi
+if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+    command -v wl-paste >/dev/null || missing="$missing wl-clipboard"
+else
+    python3 -c "import Xlib" 2>/dev/null || missing="$missing python-xlib"
+fi
 if [ -n "$missing" ]; then
     echo "Önerilen araçlar eksik (bunlar olmadan ilgili dilimler gri görünür):"
     echo "  $(python3 "$SRC/whirl/distro.py" $missing)"

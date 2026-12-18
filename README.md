@@ -32,8 +32,9 @@ Only `PySide6` is required. Every other tool is optional: a missing one greys ou
 | Documents, slides, sheets | `libreoffice-fresh pandoc-cli` | `libreoffice pandoc` | `libreoffice pandoc` | `libreoffice pandoc` |
 | Archives | `libarchive` | `libarchive-tools` | `bsdtar` | `bsdtar` |
 | Clipboard, notifications | `wl-clipboard libnotify` | `wl-clipboard libnotify-bin` | `wl-clipboard libnotify` | `wl-clipboard libnotify-tools` |
+| Lone keys on X11 | `python-xlib` | `python3-xlib` | `python3-xlib` | `python3-python-xlib` |
 
-On Fedora, the `ffmpeg-free` package lacks the H.264 encoder used for MP4; install `ffmpeg` from RPM Fusion. `wl-clipboard` (Wayland) and `xclip` (X11) are optional too: without them, or on a compositor that refuses clipboard access to background apps (GNOME), `whirl` reads copied files through Qt once the wheel has focus.
+On Fedora, the `ffmpeg-free` package lacks the H.264 encoder used for MP4; install `ffmpeg` from RPM Fusion. `wl-clipboard` is optional too: without it, on X11, or on a compositor that refuses clipboard access to background apps (GNOME), `whirl` reads copied files through Qt once the wheel has focus.
 
 ### From source
 
@@ -155,11 +156,11 @@ The theme can also be changed from the tray menu (`Tema`). The accent colour is 
 
 On Wayland an application cannot read the global keyboard or another application's selection, so `whirl` uses only what each desktop offers to every application:
 
-- **Files:** every file manager puts copied files on the clipboard as `text/uri-list` or `x-special/gnome-copied-files`; `whirl` reads them with `wl-paste` on Wayland and `xclip` or Qt on X11. Drag and drop and "Open With" work the same way in every toolkit. Dolphin is the one file manager whose selection can be read directly: `whirl` runs its Copy action over D-Bus and puts the previous clipboard back (the copy may still appear in Plasma's clipboard history).
-- **Keys:** on KDE Plasma, a **KWin script** (`whirl/kwin/whirl.js`) registers lone Shift, Ctrl and Alt with `kglobalaccel`; when one is tapped over a file manager, KWin sends the key, the window and the cursor position over D-Bus. Elsewhere, the desktop's own shortcut runs `whirl --wheel`, which reaches the running instance over the D-Bus session bus.
+- **Files:** every file manager puts copied files on the clipboard as `text/uri-list` or `x-special/gnome-copied-files`; `whirl` reads them with `wl-paste` on Wayland and with Qt on X11. Drag and drop and "Open With" work the same way in every toolkit. Dolphin is the one file manager whose selection can be read directly: `whirl` runs its Copy action over D-Bus and puts the previous clipboard back (the copy may still appear in Plasma's clipboard history).
+- **Keys:** on KDE Plasma, a **KWin script** (`whirl/kwin/whirl.js`) registers lone Shift, Ctrl and Alt with `kglobalaccel`; when one is tapped over a file manager, KWin sends the key, the window and the cursor position over D-Bus. On X11, `whirl/x11keys.py` watches the keyboard with the RECORD extension and presses `Ctrl+C` in the file manager with XTEST. Elsewhere, the desktop's own shortcut runs `whirl --wheel`, which reaches the running instance over the D-Bus session bus.
 - **Drawing:** the wheel is a transparent full-screen window on the screen that holds the cursor.
 
-On the Plasma desktop, the keys work too: copy desktop icons with `Ctrl+C` first, or drag an icon and tap the key, or drop it onto the empty wheel; the desktop's selection itself cannot be read. So far only a KDE Plasma Wayland session has been tested: the lone keys with Dolphin, `whirl --wheel` with copied files, the drop prompt and "Open With". GNOME, Cinnamon, XFCE, Hyprland, a real X11 session and the Debian, Fedora and openSUSE package names have not been tested yet.
+On the Plasma desktop, the keys work too: copy desktop icons with `Ctrl+C` first, or drag an icon and tap the key, or drop it onto the empty wheel; the desktop's selection itself cannot be read. On KDE Plasma Wayland, these were tested: the lone keys with Dolphin, `whirl --wheel` with copied files, the drop prompt and "Open With". On XFCE (X11), the key listener was tested, and the copy-and-restore step with a simulated file manager; a full tap in Thunar was not. GNOME, Cinnamon, Hyprland and the Debian, Fedora and openSUSE package names have not been tested yet.
 
 ## Contributing
 

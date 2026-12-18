@@ -14,7 +14,7 @@ from typing import Callable
 try:
     import Xlib.threaded  # noqa: F401  one Display is used from the listener and the GUI thread
     from Xlib import X, XK, display
-    from Xlib.error import XError
+    from Xlib.error import DisplayError, XError
     from Xlib.ext import record
     from Xlib.protocol import rq
 except ImportError:  # python-xlib is optional
@@ -30,7 +30,6 @@ FILE_MANAGERS = re.compile(r"dolphin|nautilus|thunar|nemo|caja|pcmanfm|krusader|
 class Tap:
     mode: str
     window_class: str
-    pid: int
     desktop: bool
     dragging: bool
 
@@ -40,7 +39,7 @@ def available() -> bool:
         return False
     try:
         d = display.Display()
-    except Exception:  # no X server reachable
+    except DisplayError:
         return False
     try:
         return d.has_extension("RECORD") and d.has_extension("XTEST")
@@ -119,16 +118,14 @@ class Listener(threading.Thread):
         d = self.local
         root = d.screen().root
         active = root.get_full_property(d.intern_atom("_NET_ACTIVE_WINDOW"), X.AnyPropertyType)
-        cls, pid, desktop = "", 0, False
+        cls, desktop = "", False
         if active and active.value[0]:
             w = d.create_resource_object("window", active.value[0])
             cls = " ".join(w.get_wm_class() or ())
-            p = w.get_full_property(d.intern_atom("_NET_WM_PID"), X.AnyPropertyType)
-            pid = int(p.value[0]) if p else 0
             t = w.get_full_property(d.intern_atom("_NET_WM_WINDOW_TYPE"), X.AnyPropertyType)
             desktop = bool(t) and d.intern_atom("_NET_WM_WINDOW_TYPE_DESKTOP") in t.value
         # Not query_pointer(): X can report a button as held long after its release.
-        return Tap(mode, cls, pid, desktop, self.tracker.dragging)
+        return Tap(mode, cls, desktop, self.tracker.dragging)
 
     def copy(self) -> None:
         """Ctrl+C into the focused window, as if typed."""

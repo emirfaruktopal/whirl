@@ -19,6 +19,7 @@ _NAMES = {
     "libarchive": {"debian": "libarchive-tools", "fedora": "bsdtar", "suse": "bsdtar"},
     "kdeconnect": {"fedora": "kde-connect", "suse": "kdeconnect-kde"},
     "libnotify": {"debian": "libnotify-bin", "suse": "libnotify-tools"},
+    "python-xlib": {"debian": "python3-xlib", "fedora": "python3-xlib", "suse": "python3-python-xlib"},
 }
 _INSTALL = {"arch": "sudo pacman -S --needed", "debian": "sudo apt install", "fedora": "sudo dnf install",
             "suse": "sudo zypper install"}
