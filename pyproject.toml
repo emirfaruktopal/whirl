@@ -1,6 +1,6 @@
 [project]
 name = "whirl"
-version = "0.3.0"
+version = "0.4.0"
 description = "Select files in Dolphin, tap Shift, convert them from a radial wheel"
 readme = "README.md"
 license = "MIT"
