@@ -129,5 +129,12 @@
  "GNOME: the Shift extension is installed; log out and back in once to turn it on": "GNOME: Shift 用の拡張機能をインストールしました。有効にするには一度ログアウトしてログインし直してください",
  "  Note: user extensions are turned off; turn them on in the Extensions app": "  注意: ユーザー拡張機能がオフになっています。「拡張機能」アプリでオンにしてください",
  "Installed. To start it: %s  (it starts by itself at login)": "インストールしました。起動: %s  (ログイン時に自動で起動します)",
- "Note: %s is not in PATH.": "注意: %s が PATH にありません。"
+ "Note: %s is not in PATH.": "注意: %s が PATH にありません。",
+ "Settings": "設定",
+ "Open the wheel": "ホイールを開く",
+ "Start at login": "ログイン時に起動",
+ "Language": "言語",
+ "Automatic (desktop language)": "自動 (デスクトップの言語)",
+ "Restart": "再起動",
+ "Restart Whirl to use the new language.": "新しい言語にするには Whirl を再起動してください。"
 }

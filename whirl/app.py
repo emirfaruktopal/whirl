@@ -13,12 +13,13 @@ from pathlib import Path
 from PySide6.QtCore import (QFile, QLibraryInfo, QLocale, QMimeData, QObject, QPoint, QSettings, Qt, QTimer,
                             QTranslator, Signal)
 from PySide6.QtDBus import QDBusConnection, QDBusMessage
-from PySide6.QtGui import QActionGroup, QCursor, QGuiApplication, QIcon
+from PySide6.QtGui import QCursor, QGuiApplication, QIcon
 from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMenu, QSystemTrayIcon
 
 from whirl import __version__, compositor, convert, distro, fileops, i18n, kwin, notify, selection, wayland, x11keys
 from whirl.i18n import _
 from whirl.tools import TOOLS, terminal
+from whirl.ui.settings import SettingsPanel
 
 ICON = Path(__file__).with_name("whirl.svg")
 
@@ -80,6 +81,7 @@ class Whirl(QObject):
         service.wheel.connect(self.on_wheel)
         service.open_files.connect(lambda files: self.overlay.show_wheel([Path(f) for f in files]))
         service.files.connect(self.on_files)
+        service.settings.connect(lambda: self.panel.toggle())  # the panel exists before any call arrives
 
         self.shift_ready = (self.kde and kwin.load_script()) or compositor.hooked()
         self.x11 = None
@@ -90,7 +92,11 @@ class Whirl(QObject):
             self.shift_ready = True
         self.overlay.wheel.keys = self.shift_ready
         self.overlay.wheel.own_keys = compositor.gnome() and self.shift_ready
-        self.tray = self.make_tray()
+        hint = _("Whirl — tap Shift, Ctrl or Alt in a file manager") if self.shift_ready \
+            else _("Whirl — shortcut: whirl --wheel convert")
+        self.panel = SettingsPanel(self.settings, icon(), hint, self.open_empty_wheel, self.apply_theme,
+                                   self.restart, self.app.quit)
+        self.tray = self.make_tray(hint)
         app.aboutToQuit.connect(self.shutdown)
         if not self.shift_ready and not self.settings.value("shortcut_hint_shown", False, bool):
             # Outside Plasma only the desktop's own shortcut settings can start a wheel.
@@ -107,30 +113,28 @@ class Whirl(QObject):
         QGuiApplication.styleHints().setColorScheme(scheme)
         self.settings.setValue("theme", name)
 
-    def make_tray(self) -> QSystemTrayIcon | None:
+    def make_tray(self, hint: str) -> QSystemTrayIcon | None:
         if not QSystemTrayIcon.isSystemTrayAvailable():
             return None
         tray = QSystemTrayIcon(icon(), self)
-        tray.setToolTip(_("Whirl — tap Shift, Ctrl or Alt in a file manager") if self.shift_ready
-                        else _("Whirl — shortcut: whirl --wheel convert"))
-        tray.activated.connect(lambda reason: reason == QSystemTrayIcon.Trigger and self.on_wheel(
-            "convert", "cli", 0, -1, -1, ""))
+        tray.setToolTip(hint)
+        tray.activated.connect(lambda reason: reason == QSystemTrayIcon.Trigger and self.panel.toggle())
         menu = QMenu()
-        theme = menu.addMenu(_("Theme"))
-        group = QActionGroup(theme)
-        current = self.settings.value("theme", "system")
-        for key, label in (("system", _("System")), ("light", _("Light")), ("dark", _("Dark"))):
-            act = theme.addAction(label)
-            act.setCheckable(True)
-            act.setChecked(key == current)
-            act.triggered.connect(lambda _=False, k=key: self.apply_theme(k))
-            group.addAction(act)
+        menu.addAction(_("Settings"), self.panel.toggle)
+        menu.addAction(_("Open the wheel"), self.open_empty_wheel)
         menu.addSeparator()
         menu.addAction(_("Quit"), self.app.quit)
         tray.setContextMenu(menu)
         tray.show()
         self._menu = menu
         return tray
+
+    def open_empty_wheel(self) -> None:
+        self.on_wheel("convert", "cli", 0, -1, -1, "")
+
+    def restart(self) -> None:
+        self.shutdown()
+        os.execv(sys.executable, [sys.executable, "-m", "whirl"])  # the D-Bus name goes with the old image
 
     def shutdown(self) -> None:
         kwin.unload_script()
@@ -424,6 +428,8 @@ def main(argv: list[str] | None = None) -> int:
             call("Open", files)
         elif args.wheel:
             call("Wheel", args.wheel, "cli", 0, -1, -1, "")
+        elif args.open is not None:  # the menu entry: show the settings, also where there is no tray
+            call("Settings")
         else:
             print(_("Whirl is already running."), file=sys.stderr)
         return 0
@@ -432,4 +438,6 @@ def main(argv: list[str] | None = None) -> int:
         whirl.overlay.show_wheel([Path(f) for f in files])
     elif args.wheel:
         whirl.on_wheel(args.wheel, "cli", 0, -1, -1, "")
+    elif args.open is not None:
+        whirl.panel.toggle()
     return app.exec()

@@ -247,3 +247,22 @@ def test_catalogs_cover_every_text_with_the_same_placeholders():
         assert set(catalog) == keys, (path.name, keys ^ set(catalog))
         for key, text in catalog.items():
             assert text and marks(text) == marks(key), (path.name, key, text)
+
+
+def test_language_choice_and_names(tmp_path):
+    from whirl import i18n
+    conf = tmp_path / "whirl.conf"
+    assert i18n.chosen(conf) == ""
+    conf.write_text("[General]\ntheme=dark\nlanguage=de\n")
+    assert i18n.chosen(conf) == "de"
+    catalogs = {p.stem for p in i18n.LOCALE.glob("*.json")}
+    assert set(i18n.NAMES) == catalogs | {"en"}  # every language the panel offers has a catalog
+
+
+def test_start_at_login_writes_or_hides_the_entry(tmp_path):
+    from whirl.ui import settings
+    entry = tmp_path / "autostart" / "whirl.desktop"
+    settings.set_start_at_login(False, entry)
+    assert not settings.starts_at_login(entry) and "Hidden=true" in entry.read_text()
+    settings.set_start_at_login(True, entry)
+    assert settings.starts_at_login(entry) and entry.read_text().startswith("[Desktop Entry]")

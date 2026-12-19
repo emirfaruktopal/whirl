@@ -129,5 +129,12 @@
  "GNOME: the Shift extension is installed; log out and back in once to turn it on": "GNOME: ekstensi Shift terpasang; keluar dan masuk lagi sekali untuk mengaktifkannya",
  "  Note: user extensions are turned off; turn them on in the Extensions app": "  Catatan: ekstensi pengguna dimatikan; nyalakan di aplikasi Ekstensi",
  "Installed. To start it: %s  (it starts by itself at login)": "Terpasang. Untuk menjalankan: %s  (berjalan sendiri saat masuk)",
- "Note: %s is not in PATH.": "Catatan: %s tidak ada di PATH."
+ "Note: %s is not in PATH.": "Catatan: %s tidak ada di PATH.",
+ "Settings": "Pengaturan",
+ "Open the wheel": "Buka roda",
+ "Start at login": "Jalankan saat masuk",
+ "Language": "Bahasa",
+ "Automatic (desktop language)": "Otomatis (bahasa desktop)",
+ "Restart": "Mulai ulang",
+ "Restart Whirl to use the new language.": "Mulai ulang Whirl untuk memakai bahasa baru."
 }

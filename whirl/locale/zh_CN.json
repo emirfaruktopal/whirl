@@ -129,5 +129,12 @@
  "GNOME: the Shift extension is installed; log out and back in once to turn it on": "GNOME：Shift 扩展已安装；注销并重新登录一次即可启用",
  "  Note: user extensions are turned off; turn them on in the Extensions app": "  注意：用户扩展已关闭；请在“扩展”应用中开启",
  "Installed. To start it: %s  (it starts by itself at login)": "已安装。启动：%s  （登录时自动启动）",
- "Note: %s is not in PATH.": "注意：%s 不在 PATH 中。"
+ "Note: %s is not in PATH.": "注意：%s 不在 PATH 中。",
+ "Settings": "设置",
+ "Open the wheel": "打开轮盘",
+ "Start at login": "登录时启动",
+ "Language": "语言",
+ "Automatic (desktop language)": "自动（桌面语言）",
+ "Restart": "重新启动",
+ "Restart Whirl to use the new language.": "重新启动 Whirl 以使用新语言。"
 }

@@ -129,5 +129,12 @@
  "GNOME: the Shift extension is installed; log out and back in once to turn it on": "GNOME : l'extension Maj est installée ; fermez la session puis rouvrez-la une fois pour l'activer",
  "  Note: user extensions are turned off; turn them on in the Extensions app": "  Note : les extensions utilisateur sont désactivées ; activez-les dans l'application Extensions",
  "Installed. To start it: %s  (it starts by itself at login)": "Installé. Pour le lancer : %s  (il démarre tout seul à l'ouverture de session)",
- "Note: %s is not in PATH.": "Note : %s n'est pas dans le PATH."
+ "Note: %s is not in PATH.": "Note : %s n'est pas dans le PATH.",
+ "Settings": "Paramètres",
+ "Open the wheel": "Ouvrir la roue",
+ "Start at login": "Lancer à l'ouverture de session",
+ "Language": "Langue",
+ "Automatic (desktop language)": "Automatique (langue du bureau)",
+ "Restart": "Redémarrer",
+ "Restart Whirl to use the new language.": "Redémarrez Whirl pour utiliser la nouvelle langue."
 }

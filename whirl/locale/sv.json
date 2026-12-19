@@ -129,5 +129,12 @@
  "GNOME: the Shift extension is installed; log out and back in once to turn it on": "GNOME: Skift-tillägget är installerat; logga ut och in en gång för att slå på det",
  "  Note: user extensions are turned off; turn them on in the Extensions app": "  Obs: användartillägg är avstängda; slå på dem i appen Tillägg",
  "Installed. To start it: %s  (it starts by itself at login)": "Installerat. Starta med: %s  (startar av sig själv vid inloggning)",
- "Note: %s is not in PATH.": "Obs: %s finns inte i PATH."
+ "Note: %s is not in PATH.": "Obs: %s finns inte i PATH.",
+ "Settings": "Inställningar",
+ "Open the wheel": "Öppna hjulet",
+ "Start at login": "Starta vid inloggning",
+ "Language": "Språk",
+ "Automatic (desktop language)": "Automatiskt (skrivbordets språk)",
+ "Restart": "Starta om",
+ "Restart Whirl to use the new language.": "Starta om Whirl för att använda det nya språket."
 }

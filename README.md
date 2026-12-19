@@ -15,7 +15,7 @@ A radial file converter and action wheel for Linux desktops.
 | Sway, Hyprland, labwc, Wayfire, COSMIC | Tap **Shift**, **Ctrl** or **Alt** alone over a file manager | The selection |
 | GNOME | Tap **Shift** alone over a file manager or the desktop; then tap **Ctrl** or **Alt** to switch to Tools or Actions | The selection |
 | niri, river and other Wayland sessions | A keyboard shortcut you assign to `whirl --wheel convert` (and `tools`, `actions`) | Files copied with `Ctrl+C` in any file manager |
-| Everywhere | Right-click a file → Open With → Whirl, or click the tray icon | The file you opened, or files dragged onto the wheel |
+| Everywhere | Right-click a file → Open With → Whirl, or Open the wheel in the settings panel | The file you opened, or files dragged onto the wheel |
 
 `./install.sh` detects the desktop and the distribution, installs the missing packages with the distribution's package manager (it asks for your password) and sets this up itself; nothing else needs configuring. To read the selection, `whirl` presses `Ctrl+C` in the file manager for you, reads the files and puts the previous clipboard back. When the wheel opens without files, it shows "Buraya bırakın" (drop here): drag files onto it from any file manager. Wayland desktops do not let applications watch the keyboard, so each desktop is hooked up through its own means (see How It Works); `whirl` deliberately does not read `/dev/input`, which would need permission to see every keystroke.
 
@@ -86,7 +86,7 @@ git pull
 ./install.sh
 ```
 
-Restart `whirl` from the tray menu (`Çık`, then launch it again) to load the new version.
+Restart `whirl` (Quit in the tray menu or the settings panel, then launch it again) to load the new version.
 
 ### Uninstalling
 
@@ -158,18 +158,19 @@ A key pressed together with another key (`Shift+A`, `Ctrl+C`) or with a mouse bu
 
 ## Configuration
 
-Settings are saved to `~/.config/whirl/whirl.conf`:
+Clicking the tray icon, or starting Whirl from the application menu while it runs, opens the settings panel: language, theme and starting at login, plus buttons to open an empty wheel and to quit. Settings are saved to `~/.config/whirl/whirl.conf`:
 
 ```ini
 [General]
 theme=system # system | light | dark
+language=    # empty: the desktop's language; or a code such as de, ja, zh_CN
 ```
 
-The theme can also be changed from the tray menu (Theme). The accent colour is sea green `#14806F`; everything else follows the desktop's colour scheme.
+Starting at login is the `~/.config/autostart/whirl.desktop` entry; turning it off in the panel marks it `Hidden=true`. The accent colour is sea green `#14806F`; everything else follows the desktop's colour scheme.
 
 ### Language
 
-The interface, the notifications, the names of the files tools create ("photo (small).png") and the installer's messages follow the desktop's language, read from `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` and `LANG`: English, Turkish, German, French, Spanish, Italian, Portuguese, Russian, Ukrainian, Polish, Dutch, Czech, Swedish, Danish, Norwegian, Finnish, Hungarian, Romanian, Greek, Indonesian, Japanese, Chinese (Simplified and Traditional) and Korean. Any other language shows English. To pick one yourself, start `whirl` with, for example, `LANGUAGE=de`.
+The interface, the notifications, the names of the files tools create ("photo (small).png") and the installer's messages follow the desktop's language, read from `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` and `LANG`: English, Turkish, German, French, Spanish, Italian, Portuguese, Russian, Ukrainian, Polish, Dutch, Czech, Swedish, Danish, Norwegian, Finnish, Hungarian, Romanian, Greek, Indonesian, Japanese, Chinese (Simplified and Traditional) and Korean. Any other language shows English. To pick one yourself, choose it in the settings panel and press Restart.
 
 The English text is the key; each language is a `whirl/locale/<code>.json` file mapping it to a translation. Only the Turkish one was written by a native speaker; corrections are welcome.
 

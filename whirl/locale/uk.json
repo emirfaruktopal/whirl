@@ -129,5 +129,12 @@
  "GNOME: the Shift extension is installed; log out and back in once to turn it on": "GNOME: розширення для Shift встановлено; вийдіть із сеансу та увійдіть знову, щоб увімкнути його",
  "  Note: user extensions are turned off; turn them on in the Extensions app": "  Примітка: розширення користувача вимкнено; увімкніть їх у програмі «Розширення»",
  "Installed. To start it: %s  (it starts by itself at login)": "Встановлено. Запуск: %s  (запускається сам під час входу)",
- "Note: %s is not in PATH.": "Примітка: %s немає в PATH."
+ "Note: %s is not in PATH.": "Примітка: %s немає в PATH.",
+ "Settings": "Налаштування",
+ "Open the wheel": "Відкрити колесо",
+ "Start at login": "Запускати під час входу",
+ "Language": "Мова",
+ "Automatic (desktop language)": "Автоматично (мова стільниці)",
+ "Restart": "Перезапустити",
+ "Restart Whirl to use the new language.": "Перезапустіть Whirl, щоб застосувати нову мову."
 }

@@ -129,5 +129,12 @@
  "GNOME: the Shift extension is installed; log out and back in once to turn it on": "GNOME: rozšíření pro Shift je nainstalované; jednou se odhlaste a znovu přihlaste, aby se zapnulo",
  "  Note: user extensions are turned off; turn them on in the Extensions app": "  Pozn.: uživatelská rozšíření jsou vypnutá; zapněte je v aplikaci Rozšíření",
  "Installed. To start it: %s  (it starts by itself at login)": "Nainstalováno. Spuštění: %s  (spouští se samo po přihlášení)",
- "Note: %s is not in PATH.": "Pozn.: %s není v PATH."
+ "Note: %s is not in PATH.": "Pozn.: %s není v PATH.",
+ "Settings": "Nastavení",
+ "Open the wheel": "Otevřít kolo",
+ "Start at login": "Spouštět po přihlášení",
+ "Language": "Jazyk",
+ "Automatic (desktop language)": "Automaticky (jazyk plochy)",
+ "Restart": "Restartovat",
+ "Restart Whirl to use the new language.": "Restartujte Whirl, aby se použil nový jazyk."
 }

@@ -129,5 +129,12 @@
  "GNOME: the Shift extension is installed; log out and back in once to turn it on": "GNOME: η επέκταση για το Shift εγκαταστάθηκε· αποσυνδεθείτε και συνδεθείτε ξανά μία φορά για να ενεργοποιηθεί",
  "  Note: user extensions are turned off; turn them on in the Extensions app": "  Σημείωση: οι επεκτάσεις χρήστη είναι απενεργοποιημένες· ενεργοποιήστε τες στην εφαρμογή Επεκτάσεις",
  "Installed. To start it: %s  (it starts by itself at login)": "Εγκαταστάθηκε. Εκκίνηση: %s  (ξεκινά μόνο του κατά τη σύνδεση)",
- "Note: %s is not in PATH.": "Σημείωση: το %s δεν είναι στο PATH."
+ "Note: %s is not in PATH.": "Σημείωση: το %s δεν είναι στο PATH.",
+ "Settings": "Ρυθμίσεις",
+ "Open the wheel": "Άνοιγμα τροχού",
+ "Start at login": "Εκκίνηση κατά τη σύνδεση",
+ "Language": "Γλώσσα",
+ "Automatic (desktop language)": "Αυτόματα (γλώσσα επιφάνειας εργασίας)",
+ "Restart": "Επανεκκίνηση",
+ "Restart Whirl to use the new language.": "Επανεκκινήστε το Whirl για να χρησιμοποιηθεί η νέα γλώσσα."
 }

@@ -129,5 +129,12 @@
  "GNOME: the Shift extension is installed; log out and back in once to turn it on": "GNOME: a Shift-kiterjesztés telepítve; jelentkezz ki és be egyszer a bekapcsolásához",
  "  Note: user extensions are turned off; turn them on in the Extensions app": "  Megjegyzés: a felhasználói kiterjesztések ki vannak kapcsolva; kapcsold be őket a Kiterjesztések alkalmazásban",
  "Installed. To start it: %s  (it starts by itself at login)": "Telepítve. Indítás: %s  (bejelentkezéskor magától elindul)",
- "Note: %s is not in PATH.": "Megjegyzés: %s nincs a PATH-ban."
+ "Note: %s is not in PATH.": "Megjegyzés: %s nincs a PATH-ban.",
+ "Settings": "Beállítások",
+ "Open the wheel": "Kerék megnyitása",
+ "Start at login": "Indítás bejelentkezéskor",
+ "Language": "Nyelv",
+ "Automatic (desktop language)": "Automatikus (az asztal nyelve)",
+ "Restart": "Újraindítás",
+ "Restart Whirl to use the new language.": "Indítsd újra a Whirlt az új nyelv használatához."
 }

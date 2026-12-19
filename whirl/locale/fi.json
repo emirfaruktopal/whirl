@@ -129,5 +129,12 @@
  "GNOME: the Shift extension is installed; log out and back in once to turn it on": "GNOME: Vaihto-laajennus on asennettu; kirjaudu kerran ulos ja takaisin sisään ottaaksesi sen käyttöön",
  "  Note: user extensions are turned off; turn them on in the Extensions app": "  Huom: käyttäjän laajennukset ovat pois päältä; kytke ne päälle Laajennukset-sovelluksessa",
  "Installed. To start it: %s  (it starts by itself at login)": "Asennettu. Käynnistä: %s  (käynnistyy itsestään kirjautuessa)",
- "Note: %s is not in PATH.": "Huom: %s ei ole PATH-muuttujassa."
+ "Note: %s is not in PATH.": "Huom: %s ei ole PATH-muuttujassa.",
+ "Settings": "Asetukset",
+ "Open the wheel": "Avaa pyörä",
+ "Start at login": "Käynnistä kirjautuessa",
+ "Language": "Kieli",
+ "Automatic (desktop language)": "Automaattinen (työpöydän kieli)",
+ "Restart": "Käynnistä uudelleen",
+ "Restart Whirl to use the new language.": "Käynnistä Whirl uudelleen, niin uusi kieli otetaan käyttöön."
 }

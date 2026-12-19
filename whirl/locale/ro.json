@@ -129,5 +129,12 @@
  "GNOME: the Shift extension is installed; log out and back in once to turn it on": "GNOME: extensia pentru Shift este instalată; ieșiți și reintrați o dată în sesiune pentru a o activa",
  "  Note: user extensions are turned off; turn them on in the Extensions app": "  Notă: extensiile utilizatorului sunt dezactivate; activați-le din aplicația Extensii",
  "Installed. To start it: %s  (it starts by itself at login)": "Instalat. Pentru pornire: %s  (pornește singur la autentificare)",
- "Note: %s is not in PATH.": "Notă: %s nu este în PATH."
+ "Note: %s is not in PATH.": "Notă: %s nu este în PATH.",
+ "Settings": "Setări",
+ "Open the wheel": "Deschide roata",
+ "Start at login": "Pornește la autentificare",
+ "Language": "Limbă",
+ "Automatic (desktop language)": "Automată (limba desktopului)",
+ "Restart": "Repornește",
+ "Restart Whirl to use the new language.": "Reporniți Whirl pentru a folosi noua limbă."
 }

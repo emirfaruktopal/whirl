@@ -129,5 +129,12 @@
  "GNOME: the Shift extension is installed; log out and back in once to turn it on": "GNOME: l'estensione per Maiusc è installata; esci e rientra nella sessione una volta per attivarla",
  "  Note: user extensions are turned off; turn them on in the Extensions app": "  Nota: le estensioni utente sono disattivate; attivale nell'app Estensioni",
  "Installed. To start it: %s  (it starts by itself at login)": "Installato. Per avviarlo: %s  (si avvia da solo all'accesso)",
- "Note: %s is not in PATH.": "Nota: %s non è nel PATH."
+ "Note: %s is not in PATH.": "Nota: %s non è nel PATH.",
+ "Settings": "Impostazioni",
+ "Open the wheel": "Apri la ruota",
+ "Start at login": "Avvia all'accesso",
+ "Language": "Lingua",
+ "Automatic (desktop language)": "Automatica (lingua del desktop)",
+ "Restart": "Riavvia",
+ "Restart Whirl to use the new language.": "Riavvia Whirl per usare la nuova lingua."
 }

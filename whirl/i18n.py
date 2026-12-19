@@ -1,9 +1,10 @@
 """Interface language. The English text is the key; whirl/locale/<language>.json maps it
-to a translation, and missing entries stay English. The language comes from the usual
-locale variables, so it follows the desktop's setting. No Qt."""
+to a translation, and missing entries stay English. The language is the one chosen in the
+settings panel, else the desktop's, from the usual locale variables. No Qt."""
 
 from __future__ import annotations
 
+import configparser
 import json
 import os
 from pathlib import Path
@@ -11,6 +12,13 @@ from pathlib import Path
 LOCALE = Path(__file__).with_name("locale")
 # Codes that share a catalog: Chinese by script, Norwegian Nynorsk and the old "no" with Bokmål.
 ALIASES = {"zh": "zh_CN", "zh_SG": "zh_CN", "zh_HK": "zh_TW", "zh_MO": "zh_TW", "no": "nb", "nn": "nb"}
+# Each language in its own name, as the settings panel lists them.
+NAMES = {"en": "English", "tr": "Türkçe", "de": "Deutsch", "fr": "Français", "es": "Español", "it": "Italiano",
+         "pt": "Português", "ru": "Русский", "uk": "Українська", "pl": "Polski", "nl": "Nederlands",
+         "cs": "Čeština", "sv": "Svenska", "da": "Dansk", "nb": "Norsk bokmål", "fi": "Suomi", "hu": "Magyar",
+         "ro": "Română", "el": "Ελληνικά", "id": "Bahasa Indonesia", "ja": "日本語", "zh_CN": "简体中文",
+         "zh_TW": "繁體中文", "ko": "한국어"}
+CONF = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "whirl" / "whirl.conf"
 
 
 def languages(environ=os.environ) -> list[str]:
@@ -36,7 +44,17 @@ def load(wanted: list[str]) -> tuple[str, dict[str, str]]:
     return "en", {}
 
 
-LANGUAGE, _catalog = load(languages())
+def chosen(conf: Path = CONF) -> str:
+    """The language picked in the settings panel (QSettings writes this ini file), or ""."""
+    parser = configparser.ConfigParser(interpolation=None)
+    try:
+        parser.read(conf, encoding="utf-8")
+    except configparser.Error:
+        return ""
+    return parser.get("General", "language", fallback="")
+
+
+LANGUAGE, _catalog = load([c for c in [chosen()] if c] + languages())
 
 
 def _(text: str) -> str:

@@ -129,5 +129,12 @@
  "GNOME: the Shift extension is installed; log out and back in once to turn it on": "GNOME: Shift eklentisi kuruldu; etkinleşmesi için oturumu bir kez kapatıp açın",
  "  Note: user extensions are turned off; turn them on in the Extensions app": "  Not: kullanıcı eklentileri kapalı; Uzantılar uygulamasından açın",
  "Installed. To start it: %s  (it starts by itself at login)": "Kuruldu. Başlatmak için: %s  (oturum açılışında otomatik başlar)",
- "Note: %s is not in PATH.": "Not: %s PATH içinde değil."
+ "Note: %s is not in PATH.": "Not: %s PATH içinde değil.",
+ "Settings": "Ayarlar",
+ "Open the wheel": "Çarkı aç",
+ "Start at login": "Oturum açılınca başlat",
+ "Language": "Dil",
+ "Automatic (desktop language)": "Otomatik (masaüstü dili)",
+ "Restart": "Yeniden başlat",
+ "Restart Whirl to use the new language.": "Yeni dil için Whirl'ü yeniden başlatın."
 }

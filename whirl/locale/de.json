@@ -129,5 +129,12 @@
  "GNOME: the Shift extension is installed; log out and back in once to turn it on": "GNOME: Die Umschalt-Erweiterung ist installiert; melden Sie sich einmal ab und wieder an, um sie zu aktivieren",
  "  Note: user extensions are turned off; turn them on in the Extensions app": "  Hinweis: Benutzererweiterungen sind ausgeschaltet; schalten Sie sie in der App „Erweiterungen“ ein",
  "Installed. To start it: %s  (it starts by itself at login)": "Installiert. Starten mit: %s  (startet bei der Anmeldung von selbst)",
- "Note: %s is not in PATH.": "Hinweis: %s ist nicht im PATH."
+ "Note: %s is not in PATH.": "Hinweis: %s ist nicht im PATH.",
+ "Settings": "Einstellungen",
+ "Open the wheel": "Rad öffnen",
+ "Start at login": "Bei der Anmeldung starten",
+ "Language": "Sprache",
+ "Automatic (desktop language)": "Automatisch (Sprache des Desktops)",
+ "Restart": "Neu starten",
+ "Restart Whirl to use the new language.": "Starten Sie Whirl neu, um die neue Sprache zu verwenden."
 }

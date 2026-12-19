@@ -129,5 +129,12 @@
  "GNOME: the Shift extension is installed; log out and back in once to turn it on": "GNOME: Skift-udvidelsen er installeret; log ud og ind én gang for at slå den til",
  "  Note: user extensions are turned off; turn them on in the Extensions app": "  Bemærk: brugerudvidelser er slået fra; slå dem til i appen Udvidelser",
  "Installed. To start it: %s  (it starts by itself at login)": "Installeret. Start med: %s  (starter af sig selv ved login)",
- "Note: %s is not in PATH.": "Bemærk: %s er ikke i PATH."
+ "Note: %s is not in PATH.": "Bemærk: %s er ikke i PATH.",
+ "Settings": "Indstillinger",
+ "Open the wheel": "Åbn hjulet",
+ "Start at login": "Start ved login",
+ "Language": "Sprog",
+ "Automatic (desktop language)": "Automatisk (skrivebordets sprog)",
+ "Restart": "Genstart",
+ "Restart Whirl to use the new language.": "Genstart Whirl for at bruge det nye sprog."
 }

@@ -129,5 +129,12 @@
  "GNOME: the Shift extension is installed; log out and back in once to turn it on": "GNOME: a extensão do Shift está instalada; saia e entre na sessão uma vez para ativá-la",
  "  Note: user extensions are turned off; turn them on in the Extensions app": "  Nota: as extensões do usuário estão desativadas; ative-as no aplicativo Extensões",
  "Installed. To start it: %s  (it starts by itself at login)": "Instalado. Para iniciar: %s  (ele inicia sozinho ao entrar na sessão)",
- "Note: %s is not in PATH.": "Nota: %s não está no PATH."
+ "Note: %s is not in PATH.": "Nota: %s não está no PATH.",
+ "Settings": "Configurações",
+ "Open the wheel": "Abrir a roda",
+ "Start at login": "Iniciar ao entrar na sessão",
+ "Language": "Idioma",
+ "Automatic (desktop language)": "Automático (idioma da área de trabalho)",
+ "Restart": "Reiniciar",
+ "Restart Whirl to use the new language.": "Reinicie o Whirl para usar o novo idioma."
 }
