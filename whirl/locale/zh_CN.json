@@ -136,5 +136,7 @@
  "Language": "语言",
  "Automatic (desktop language)": "自动（桌面语言）",
  "Restart": "重新启动",
- "Restart Whirl to use the new language.": "重新启动 Whirl 以使用新语言。"
+ "Restart Whirl to use the new language.": "重新启动 Whirl 以使用新语言。",
+ "Whirl is set up": "Whirl 已设置好",
+ "remove the shortcuts and desktop settings Whirl added; run it before removing the package": "删除 Whirl 添加的快捷键和桌面设置；请在删除软件包之前运行"
 }

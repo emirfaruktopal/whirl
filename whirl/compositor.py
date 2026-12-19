@@ -1,7 +1,6 @@
 """Sway, Hyprland, labwc, Wayfire and COSMIC: their own bindings catch the lone
-Shift/Ctrl/Alt taps (install.sh adds them) and call Wheel with the class "tap"; this
-asks the compositor which window the tap was over. GNOME: install.sh adds a Shell
-extension (Shift only)."""
+Shift/Ctrl/Alt taps (usersetup adds them) and call Wheel with the class "tap"; this
+asks the compositor which window the tap was over. GNOME: a Shell extension (Shift only)."""
 
 from __future__ import annotations
 
@@ -12,7 +11,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from whirl import wayland
+from whirl import usersetup, wayland
 
 
 @dataclass
@@ -53,10 +52,9 @@ def cosmic() -> bool:
 
 
 def hooked() -> bool:
-    """True when install.sh hooked the running compositor up to Whirl."""
+    """True when usersetup hooked the running compositor up to Whirl."""
     if gnome():
-        data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
-        return (data / "gnome-shell" / "extensions" / "whirl@emirfaruktopal.github.io").is_dir()
+        return usersetup.gnome_extension_installed()
     conf = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
     desktop = os.environ.get("XDG_CURRENT_DESKTOP", "").lower()
     if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):

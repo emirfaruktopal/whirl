@@ -1,0 +1,19 @@
+pkgname=whirl
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc="Convert, edit and move files from a radial wheel"
+arch=('any')
+url="https://github.com/emirfaruktopal/whirl"
+license=('MIT')
+depends=('python' 'pyside6' 'python-xlib' 'glib2' 'libnotify' 'wl-clipboard' 'imagemagick' 'ffmpeg'
+         'poppler' 'librsvg' 'ghostscript' 'libarchive' 'libheif')
+optdepends=('libreoffice-fresh: office documents and e-books'
+            'pandoc-cli: Markdown, HTML and e-book conversions')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+package() {
+    cd "$pkgname-$pkgver"
+    packaging/stage.sh "$pkgdir"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

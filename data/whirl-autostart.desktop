@@ -1,6 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Whirl
+TryExec=whirl
 Exec=whirl
 Icon=whirl
 NoDisplay=true

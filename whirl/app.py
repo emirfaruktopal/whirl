@@ -16,7 +16,8 @@ from PySide6.QtDBus import QDBusConnection, QDBusMessage
 from PySide6.QtGui import QCursor, QGuiApplication, QIcon
 from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMenu, QSystemTrayIcon
 
-from whirl import __version__, compositor, convert, distro, fileops, i18n, kwin, notify, selection, wayland, x11keys
+from whirl import (__version__, compositor, convert, distro, fileops, i18n, kwin, notify, selection, usersetup,
+                   wayland, x11keys)
 from whirl.i18n import _
 from whirl.tools import TOOLS, terminal
 from whirl.ui.settings import SettingsPanel
@@ -83,6 +84,11 @@ class Whirl(QObject):
         service.files.connect(self.on_files)
         service.settings.connect(lambda: self.panel.toggle())  # the panel exists before any call arrives
 
+        if self.settings.value("setup", "") != __version__:  # first start after an install or an update
+            done = usersetup.add()
+            self.settings.setValue("setup", __version__)
+            if done:
+                notify.notify(_("Whirl is set up"), "\n".join(line.strip() for line in done), icon=icon_name())
         self.shift_ready = (self.kde and kwin.load_script()) or compositor.hooked()
         self.x11 = None
         if not self.shift_ready and QGuiApplication.platformName() == "xcb" and x11keys.available():
@@ -403,7 +409,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--open", nargs="*", metavar=_("FILE"), help=_("open the wheel for these files in the middle of the screen"))
     p.add_argument("--wheel", choices=["convert", "tools", "actions"],
                    help=_("open the wheel with the copied files on the clipboard; for desktop shortcuts"))
+    p.add_argument("--remove-setup", action="store_true",
+                   help=_("remove the shortcuts and desktop settings Whirl added; run it before removing the package"))
     args = p.parse_args(sys.argv[1:] if argv is None else argv)
+    if args.remove_setup:
+        usersetup.remove()
+        QSettings("whirl", "whirl").remove("setup")  # set up again if Whirl is installed again
+        return 0
     files = [str(Path(f).resolve()) for f in args.open or []]
 
     QApplication.setDesktopFileName("whirl")  # Wayland app_id; the KWin script matches on it

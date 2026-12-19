@@ -136,5 +136,7 @@
  "Language": "Språk",
  "Automatic (desktop language)": "Automatisk (skrivebordets språk)",
  "Restart": "Start på nytt",
- "Restart Whirl to use the new language.": "Start Whirl på nytt for å bruke det nye språket."
+ "Restart Whirl to use the new language.": "Start Whirl på nytt for å bruke det nye språket.",
+ "Whirl is set up": "Whirl er satt opp",
+ "remove the shortcuts and desktop settings Whirl added; run it before removing the package": "fjerner snarveiene og skrivebordsinnstillingene Whirl la til; kjør det før pakken fjernes"
 }

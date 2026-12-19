@@ -1,0 +1,44 @@
+#!/bin/sh
+# Builds one package from this checkout into OUTDIR, with the distribution's own tools:
+#   packaging/build.sh deb OUTDIR    (on Debian or Ubuntu: dpkg-deb)
+#   packaging/build.sh rpm OUTDIR    (on Fedora or openSUSE: rpmbuild; the spec picks the names)
+#   packaging/build.sh arch OUTDIR   (on Arch, as a non-root user: makepkg)
+set -eu
+SRC=$(cd "$(dirname "$0")/.." && pwd)
+FORMAT=$1
+OUT=$(mkdir -p "$2" && cd "$2" && pwd)
+VERSION=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' "$SRC/whirl/__init__.py")
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+# What the release tarball holds and stage.sh reads.
+tarball() {
+    tar -C "$SRC" --exclude=__pycache__ --transform "s,^,whirl-$VERSION/," -czf "$1" \
+        whirl data packaging LICENSE README.md
+}
+
+case "$FORMAT" in
+deb)
+    "$SRC/packaging/stage.sh" "$WORK/root"
+    mkdir "$WORK/root/DEBIAN"
+    sed "s/@VERSION@/$VERSION/" "$SRC/packaging/debian/control" > "$WORK/root/DEBIAN/control"
+    install -Dm644 "$SRC/LICENSE" "$WORK/root/usr/share/doc/whirl/copyright"
+    echo /etc/xdg/autostart/whirl.desktop > "$WORK/root/DEBIAN/conffiles"
+    dpkg-deb --root-owner-group --build "$WORK/root" "$OUT/whirl_${VERSION}_all.deb"
+    ;;
+rpm)
+    mkdir -p "$WORK/SOURCES" "$WORK/SPECS"
+    tarball "$WORK/SOURCES/whirl-$VERSION.tar.gz"
+    sed "s/@VERSION@/$VERSION/" "$SRC/packaging/whirl.spec" > "$WORK/SPECS/whirl.spec"
+    rpmbuild --define "_topdir $WORK" -bb "$WORK/SPECS/whirl.spec"
+    cp "$WORK"/RPMS/noarch/*.rpm "$OUT/"
+    ;;
+arch)
+    sed "s/@VERSION@/$VERSION/" "$SRC/packaging/arch/PKGBUILD" > "$WORK/PKGBUILD"
+    tarball "$WORK/whirl-$VERSION.tar.gz"
+    (cd "$WORK" && PKGDEST="$OUT" makepkg --nodeps --force)
+    ;;
+*)
+    echo "usage: $0 deb|rpm|arch OUTDIR" >&2
+    exit 2
+    ;;
+esac

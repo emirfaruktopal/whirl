@@ -37,7 +37,24 @@ Only `PySide6` is required. Every other tool is optional: a missing one greys ou
 | Lone keys and copying on X11 | `python-xlib` | `python3-xlib` | `python3-xlib` | `python313-python-xlib` |
 | D-Bus calls (`gdbus`) | `glib2` | `libglib2.0-bin` | `glib2` | `glib2-tools` |
 
-On Fedora, the `ffmpeg-free` package lacks the H.264 encoder used for MP4; install `ffmpeg` from RPM Fusion. On openSUSE, the Python packages carry the interpreter's version (`python313-…` for Python 3.13). On Wayland (except GNOME), reading the selection needs `wl-clipboard`; X11 needs `python-xlib`.
+On Fedora and openSUSE, the distribution's own FFmpeg lacks the H.264 encoder used for MP4; install `ffmpeg` from RPM Fusion (Fedora) or Packman (openSUSE). On openSUSE, the Python packages carry the interpreter's version (`python313-…` for Python 3.13). On Wayland (except GNOME), reading the selection needs `wl-clipboard`; X11 needs `python-xlib`.
+
+### From a package
+
+Each [release](https://github.com/emirfaruktopal/whirl/releases) has packages that pull in the tools above:
+
+```sh
+sudo apt install ./whirl_*_all.deb                                     # Debian 13, Ubuntu 25.04 and later
+sudo dnf install ./whirl-*.fc*.noarch.rpm                              # Fedora
+sudo zypper install --allow-unsigned-rpm ./whirl-*.noarch.rpm          # openSUSE
+sudo pacman -U ./whirl-*-any.pkg.tar.zst                               # Arch, CachyOS, Manjaro
+```
+
+LibreOffice and Pandoc are suggested, not required: without them their formats are greyed out. Ubuntu 24.04 has no PySide6 package; use the installer there.
+
+There is no setup step. At the first login after installing (or the first start, from the menu), Whirl sets up the desktop the same way the installer does, below, and shows a notification of what it did. Sway, Hyprland, labwc and Wayfire do not run the system's autostart entries, so there start Whirl once from the menu; it starts by itself at later logins.
+
+Before removing the package, run `whirl --remove-setup` to take those lines out of your configs again.
 
 ### From source
 

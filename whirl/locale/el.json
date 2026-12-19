@@ -136,5 +136,7 @@
  "Language": "Γλώσσα",
  "Automatic (desktop language)": "Αυτόματα (γλώσσα επιφάνειας εργασίας)",
  "Restart": "Επανεκκίνηση",
- "Restart Whirl to use the new language.": "Επανεκκινήστε το Whirl για να χρησιμοποιηθεί η νέα γλώσσα."
+ "Restart Whirl to use the new language.": "Επανεκκινήστε το Whirl για να χρησιμοποιηθεί η νέα γλώσσα.",
+ "Whirl is set up": "Το Whirl ρυθμίστηκε",
+ "remove the shortcuts and desktop settings Whirl added; run it before removing the package": "αφαιρεί τις συντομεύσεις και τις ρυθμίσεις επιφάνειας εργασίας που πρόσθεσε το Whirl· εκτελέστε το πριν αφαιρέσετε το πακέτο"
 }

@@ -15,11 +15,13 @@ from whirl import i18n
 from whirl.i18n import _
 
 AUTOSTART = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "autostart" / "whirl.desktop"
-ENTRY = "[Desktop Entry]\nType=Application\nName=Whirl\nExec=whirl\nIcon=whirl\nNoDisplay=true\nX-KDE-autostart-phase=2\n"
+SYSTEM_AUTOSTART = Path("/etc/xdg/autostart/whirl.desktop")  # what a distribution package installs
+ENTRY = "[Desktop Entry]\nType=Application\nName=Whirl\nTryExec=whirl\nExec=whirl\nIcon=whirl\nNoDisplay=true\nX-KDE-autostart-phase=2\n"
 
 
-def starts_at_login(entry: Path = AUTOSTART) -> bool:
-    return entry.is_file() and "Hidden=true" not in entry.read_text()
+def starts_at_login(entry: Path = AUTOSTART, system: Path = SYSTEM_AUTOSTART) -> bool:
+    # A user entry of the same name overrides the system-wide one.
+    return "Hidden=true" not in entry.read_text() if entry.is_file() else system.is_file()
 
 
 def set_start_at_login(on: bool, entry: Path = AUTOSTART) -> None:

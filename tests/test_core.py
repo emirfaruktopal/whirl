@@ -266,3 +266,31 @@ def test_start_at_login_writes_or_hides_the_entry(tmp_path):
     assert not settings.starts_at_login(entry) and "Hidden=true" in entry.read_text()
     settings.set_start_at_login(True, entry)
     assert settings.starts_at_login(entry) and entry.read_text().startswith("[Desktop Entry]")
+
+
+def test_a_system_wide_autostart_entry_counts_until_the_user_turns_it_off(tmp_path):
+    from whirl.ui import settings
+    entry, system = tmp_path / "user" / "whirl.desktop", tmp_path / "whirl.desktop"
+    system.write_text(settings.ENTRY)
+    assert settings.starts_at_login(entry, system)
+    settings.set_start_at_login(False, entry)
+    assert not settings.starts_at_login(entry, system)
+
+
+def test_user_setup_adds_and_removes_only_its_own_lines(tmp_path, monkeypatch):
+    from whirl import usersetup
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    monkeypatch.setattr(usersetup.shutil, "which", lambda name: None)  # no labwc, Wayfire, COSMIC or GNOME here
+    monkeypatch.setattr(usersetup.subprocess, "run", lambda *a, **k: None)  # nor the KDE shortcut service
+    monkeypatch.setattr(usersetup, "SYSTEM_EXTENSIONS", tmp_path / "none")
+    sway, hypr = tmp_path / "sway" / "config", tmp_path / "hypr" / "hyprland.lua"
+    for f, text in ((sway, "bindsym Mod4+Return exec foot"), (hypr, "hl.exec_cmd('waybar')\n")):
+        f.parent.mkdir()
+        f.write_text(text)
+    assert len(usersetup.add()) == 2
+    usersetup.add()  # again, as at the next update: no second include
+    assert sway.read_text().count("whirl.conf") == 1 and "Shift_L" in (tmp_path / "sway" / "whirl.conf").read_text()
+    usersetup.remove()
+    assert sway.read_text() == "bindsym Mod4+Return exec foot\n" and hypr.read_text() == "hl.exec_cmd('waybar')\n"
+    assert not (tmp_path / "sway" / "whirl.conf").exists() and not (tmp_path / "hypr" / "whirl.lua").exists()

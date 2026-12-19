@@ -136,5 +136,7 @@
  "Language": "언어",
  "Automatic (desktop language)": "자동 (데스크톱 언어)",
  "Restart": "다시 시작",
- "Restart Whirl to use the new language.": "새 언어를 쓰려면 Whirl을 다시 시작하세요."
+ "Restart Whirl to use the new language.": "새 언어를 쓰려면 Whirl을 다시 시작하세요.",
+ "Whirl is set up": "Whirl 설정 완료",
+ "remove the shortcuts and desktop settings Whirl added; run it before removing the package": "Whirl이 추가한 단축키와 데스크톱 설정을 제거합니다. 패키지를 제거하기 전에 실행하세요"
 }

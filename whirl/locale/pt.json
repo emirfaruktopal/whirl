@@ -136,5 +136,7 @@
  "Language": "Idioma",
  "Automatic (desktop language)": "Automático (idioma da área de trabalho)",
  "Restart": "Reiniciar",
- "Restart Whirl to use the new language.": "Reinicie o Whirl para usar o novo idioma."
+ "Restart Whirl to use the new language.": "Reinicie o Whirl para usar o novo idioma.",
+ "Whirl is set up": "O Whirl está configurado",
+ "remove the shortcuts and desktop settings Whirl added; run it before removing the package": "remove os atalhos e as configurações da área de trabalho que o Whirl adicionou; execute antes de remover o pacote"
 }
