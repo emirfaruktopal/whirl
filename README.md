@@ -46,7 +46,7 @@ Each [release](https://github.com/emirfaruktopal/whirl/releases) has packages th
 ```sh
 sudo apt install ./whirl_*_all.deb                                     # Debian 13, Ubuntu 25.04 and later
 sudo dnf install ./whirl-*.fc*.noarch.rpm                              # Fedora
-sudo zypper install --allow-unsigned-rpm ./whirl-*.noarch.rpm          # openSUSE
+sudo zypper install --allow-unsigned-rpm ./whirl-*.opensuse.noarch.rpm # openSUSE
 sudo pacman -U ./whirl-*-any.pkg.tar.zst                               # Arch, CachyOS, Manjaro
 ```
 

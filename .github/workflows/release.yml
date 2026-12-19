@@ -1,0 +1,74 @@
+# Pushing a tag such as v0.4.0 builds the packages in each distribution's own container
+# and attaches them to a GitHub release of that name. The tag must match whirl/__init__.py.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      matrix:
+        include:
+          - name: debian
+            image: debian:13
+            format: deb
+            setup: apt-get update -qq && apt-get install -y -qq python3
+          - name: fedora
+            image: fedora:latest
+            format: rpm
+            setup: dnf -y -q install python3 rpm-build tar gzip
+          - name: opensuse
+            image: opensuse/tumbleweed
+            format: rpm
+            setup: zypper -q -n install python3 rpm-build tar gzip
+          - name: arch
+            image: archlinux:base-devel
+            format: arch
+            setup: pacman -Syu --noconfirm --needed python && useradd -m builder
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the tag against the version
+        run: |
+          version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' whirl/__init__.py)
+          test "v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME, version $version"; exit 1; }
+      - name: Install the build tools
+        run: ${{ matrix.setup }}
+      - name: Build
+        run: |
+          mkdir out
+          if [ "${{ matrix.format }}" = arch ]; then
+            chown -R builder . && su builder -c "packaging/build.sh arch out"  # makepkg refuses root
+          else
+            packaging/build.sh ${{ matrix.format }} out
+          fi
+          # openSUSE has no dist tag in the file name; keep it apart from the Fedora one.
+          if [ "${{ matrix.name }}" = opensuse ]; then
+            for f in out/*.noarch.rpm; do mv "$f" "${f%.noarch.rpm}.opensuse.noarch.rpm"; done
+          fi
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: out/*
+
+  release:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "Whirl ${GITHUB_REF_NAME#v}" --generate-notes

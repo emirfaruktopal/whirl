@@ -28,6 +28,8 @@ Thank you for considering contributing to `whirl`. All contributors and maintain
 * `whirl/selection.py` — Reads copied files from the clipboard (any file manager) and the Dolphin selection through its Copy action.
 * `whirl/x11keys.py` — Lone Shift/Ctrl/Alt taps on X11 (RECORD), and Ctrl+C into the file manager (XTEST).
 * `whirl/distro.py` — Package names and install commands per distribution.
+* `whirl/usersetup.py` — Per-user desktop setup (lone-key bindings, GNOME extension), run by `install.sh` and at Whirl's first start after an install or update.
+* `packaging/` — Distribution packages: `packaging/build.sh deb|rpm|arch OUTDIR` on the matching distribution. Pushing a tag `vX.Y.Z` that matches `whirl/__init__.py` runs `.github/workflows/release.yml`, which builds them and attaches them to a GitHub release.
 * `whirl/formats.py` — Format catalogue, magic-byte detection and output verification.
 * `whirl/engines/` — One class per external tool (ImageMagick, FFmpeg, librsvg, Poppler, LibreOffice, Pandoc, bsdtar, and pure-Python subtitles and tables).
 * `whirl/tools.py` — Ctrl wheel tools and Alt wheel actions.
