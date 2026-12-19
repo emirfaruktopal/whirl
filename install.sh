@@ -1,7 +1,8 @@
 #!/bin/sh
 # Per-user install of Whirl from this checkout, on any distribution. Writes only
 # under ~/.local and ~/.config, only files named whirl*, plus one line in an existing
-# Sway or Hyprland config, and on GNOME the enabled-extensions setting.
+# Sway or Hyprland config, marked lines in the labwc, Wayfire and COSMIC configs, and
+# on GNOME the enabled-extensions setting.
 # Uninstall: ./install.sh --uninstall
 set -eu
 SRC=$(cd "$(dirname "$0")" && pwd)
@@ -17,6 +18,11 @@ HYPR_LINE="source = $CONF/hypr/whirl.conf"
 HYPR_LUA_LINE="pcall(dofile, \"$CONF/hypr/whirl.lua\")"
 # A tap calls the running Whirl directly: starting Python per tap would be slow.
 TAP="gdbus call --session --dest org.whirl.Whirl --object-path /Whirl --method org.whirl.Whirl.Wheel"
+LABWC=$CONF/labwc/rc.xml
+LABWC_AUTOSTART=$CONF/labwc/autostart
+WAYFIRE=$CONF/wayfire.ini
+[ -f "$CONF/wayfire/wayfire.ini" ] && WAYFIRE=$CONF/wayfire/wayfire.ini
+COSMIC=$CONF/cosmic/com.system76.CosmicSettings.Shortcuts/v1/custom
 UUID=whirl@emirfaruktopal.github.io
 EXT=$DATA/gnome-shell/extensions/$UUID
 
@@ -56,6 +62,9 @@ if [ "${1:-}" = "--uninstall" ]; then
     remove_line "$HYPR" "$HYPR_LINE"
     remove_line "$HYPR_LUA" "$HYPR_LUA_LINE"
     rm -f "$CONF/sway/whirl.conf" "$CONF/hypr/whirl.conf" "$CONF/hypr/whirl.lua"
+    for f in "$LABWC" "$WAYFIRE" "$COSMIC"; do python3 "$SRC/whirl/hooks.py" remove - "$f"; done
+    remove_line "$LABWC_AUTOSTART" "whirl &"
+    [ -s "$LABWC_AUTOSTART" ] || rm -f "$LABWC_AUTOSTART"
     if [ -d "$EXT" ]; then
         rm -rf "$EXT"
         gnome_enabled -
@@ -162,6 +171,25 @@ if [ -f "$HYPR" ]; then
     } > "$CONF/hypr/whirl.conf"
     add_line "$HYPR" "$HYPR_LINE"
     echo "Hyprland (eski yapılandırma): kısayollar eklendi"
+fi
+# labwc, Wayfire and COSMIC have no include directive: whirl/hooks.py adds marked lines.
+if command -v labwc >/dev/null; then
+    # A user rc.xml replaces the system one, so start from the system one's settings.
+    if [ ! -f "$LABWC" ] && [ -f /etc/xdg/labwc/rc.xml ]; then
+        mkdir -p "$(dirname "$LABWC")" && cp /etc/xdg/labwc/rc.xml "$LABWC"
+    fi
+    python3 "$SRC/whirl/hooks.py" add labwc "$LABWC" "$TAP"
+    [ -f "$LABWC_AUTOSTART" ] || : > "$LABWC_AUTOSTART"
+    add_line "$LABWC_AUTOSTART" "whirl &"
+    echo "labwc: kısayollar eklendi (labwc --reconfigure ile hemen etkinleşir)"
+fi
+if command -v wayfire >/dev/null; then
+    python3 "$SRC/whirl/hooks.py" add wayfire "$WAYFIRE" "$TAP"
+    echo "Wayfire: kısayollar eklendi"
+fi
+if command -v cosmic-comp >/dev/null; then
+    python3 "$SRC/whirl/hooks.py" add cosmic "$COSMIC" "$TAP"
+    echo "COSMIC: kısayollar eklendi"
 fi
 if command -v gnome-shell >/dev/null; then
     rm -rf "$EXT"

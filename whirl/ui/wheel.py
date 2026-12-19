@@ -17,6 +17,7 @@ INNER, OUTER = 52.0, 156.0
 MAX_SLICES = 8
 # Wheel, the key that opens it, and its name; the bar above the wheel shows all three.
 MODES = [("convert", "Shift", "Dönüştür"), ("tools", "Ctrl", "Araçlar"), ("actions", "Alt", "Eylemler")]
+OWN_KEYS = {Qt.Key_Control: "tools", Qt.Key_Alt: "actions"}
 DWELL_MS = 400  # resting a drag on "Diğer…" turns the page (a drop would end the drag)
 _mime = QMimeDatabase()
 
@@ -58,6 +59,9 @@ class Wheel(QWidget):
         self.mode = "convert"
         self.prompt = False  # no files yet: show an empty wheel that asks for a drop
         self.keys = True  # the bar names Shift/Ctrl/Alt only where those keys open the wheels
+        # GNOME lets the extension catch lone Shift only: the open wheel catches Ctrl and Alt.
+        self.own_keys = False
+        self._lone: int | None = None  # a modifier held with no other key or click since
         self._mode_rects: list[tuple[QRectF, str]] = []
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.StrongFocus)
@@ -215,6 +219,7 @@ class Wheel(QWidget):
             self.update()
 
     def mousePressEvent(self, e):
+        self._lone = None
         if self.busy is not None:
             self.dismissed.emit()  # hide the wheel; the conversion goes on in the background
         elif e.button() == Qt.LeftButton:
@@ -225,6 +230,7 @@ class Wheel(QWidget):
 
     def keyPressEvent(self, e):
         n, key = len(self.slices), e.key()
+        self._lone = key if key in OWN_KEYS and not e.isAutoRepeat() else None
         if self.busy is not None:
             if key == Qt.Key_Escape:
                 self.dismissed.emit()
@@ -242,6 +248,16 @@ class Wheel(QWidget):
             self.activate(key - Qt.Key_1)
         else:
             super().keyPressEvent(e)
+
+    def keyReleaseEvent(self, e):
+        mode = OWN_KEYS.get(e.key()) if self.own_keys and e.key() == self._lone else None
+        self._lone = None
+        if mode == self.mode:
+            self.dismissed.emit()  # the same key again closes the wheel, as the other keys do
+        elif mode:
+            self.set_mode(mode)
+        else:
+            super().keyReleaseEvent(e)
 
     # ---- painting ----------------------------------------------------------
 

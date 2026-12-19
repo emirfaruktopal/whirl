@@ -1,7 +1,7 @@
 """Read the files selected in a file manager.
 
 Wayland gives no app access to another app's selection. So Whirl makes the file manager
-copy them (Dolphin runs "Copy" over D-Bus, any other gets Ctrl+C from whirl.wlkeys) and
+copy them (Dolphin runs "Copy" over D-Bus, any other gets Ctrl+C from whirl.wayland) and
 reads the file URLs from the clipboard (wl-clipboard). The user's clipboard is saved
 first and put back afterwards.
 """

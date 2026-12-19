@@ -142,12 +142,12 @@ def test_compositor_active_window(monkeypatch, tmp_path):
 
 
 def test_wayland_ctrl_c_through_fake_input(monkeypatch, tmp_path):
-    """wlkeys speaks the Wayland wire protocol; a fake KWin checks what it sends."""
+    """wayland speaks the Wayland wire protocol; a fake KWin checks what it sends."""
     import socket
     import struct
     import threading
 
-    from whirl import wlkeys
+    from whirl import wayland
 
     path = tmp_path / "wayland-test"
     server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -170,16 +170,46 @@ def test_wayland_ctrl_c_through_fake_input(monkeypatch, tmp_path):
                 if (obj, size_op & 0xFFFF) == (1, 0):  # wl_display.sync: announce, then done
                     callback = struct.unpack_from("=I", body)[0]
                     if callback == 3:
-                        name = wlkeys._string("org_kde_kwin_fake_input")
+                        name = wayland._string("org_kde_kwin_fake_input")
                         event = struct.pack("=I", 7) + name + struct.pack("=I", 6)
                         conn.sendall(struct.pack("=II", 2, (8 + len(event)) << 16) + event)
                     conn.sendall(struct.pack("=III", callback, 12 << 16, 0))
 
     threading.Thread(target=serve, daemon=True).start()
     monkeypatch.setenv("WAYLAND_DISPLAY", str(path))
-    assert wlkeys.copy() is True
+    assert wayland.copy() is True
     bind = next(r for r in requests if r[:2] == (2, 0))
     assert struct.unpack_from("=I", bind[2])[0] == 7 and b"org_kde_kwin_fake_input" in bind[2]
     fake = struct.unpack_from("=I", bind[2], len(bind[2]) - 4)[0]
     keys = [struct.unpack("=II", body) for obj, op, body in requests if obj == fake and op == 12]
-    assert keys == [(wlkeys.CONTROL_L, 1), (wlkeys.C, 1), (wlkeys.C, 0), (wlkeys.CONTROL_L, 0)]
+    assert keys == [(wayland.CONTROL_L, 1), (wayland.C, 1), (wayland.C, 0), (wayland.CONTROL_L, 0)]
+
+
+def test_compositor_hooks_add_and_remove_only_their_lines(tmp_path):
+    from whirl import hooks
+    tap = "gdbus call --dest org.whirl.Whirl"
+    rc = '<?xml version="1.0"?>\n<labwc_config>\n  <keyboard>\n    <keybind key="W-q"/>\n  </keyboard>\n</labwc_config>\n'
+    added = hooks.labwc(rc, tap)
+    assert added.count('onRelease="yes"') == 3 and "<default />" not in added
+    assert hooks.remove(added) == rc
+    fresh = hooks.labwc("", tap)  # a new keyboard section keeps labwc's own keybinds
+    assert "<default />" in fresh and fresh.index("<keyboard>") < fresh.index("Shift_L")
+    bare = rc.replace('    <keybind key="W-q"/>\n', '    <repeatRate>25</repeatRate>\n')
+    assert "<default />" in hooks.labwc(bare, tap) and hooks.remove(hooks.labwc(bare, tap)) == bare
+
+    ini = "[core]\nplugins = command\n\n[command]\nbinding_term = <super> KEY_ENTER\n"
+    added = hooks.wayfire(ini, tap)
+    assert "binding_whirl_tools = <ctrl>" in added and "[autostart]\nwhirl = whirl" in added
+    assert hooks.remove(added) == ini
+
+    ron = "{\n    (modifiers: [Super], key: \"t\"): Spawn(\"foot\"),\n}\n"
+    added = hooks.cosmic(ron, tap)
+    assert added.count("Spawn(") == 4 and "(modifiers: [Alt]): Spawn(" in added
+    assert hooks.remove(added) == ron
+
+    conf = tmp_path / "cosmic" / "custom"
+    hooks.main(["add", "cosmic", str(conf), tap])
+    hooks.main(["add", "cosmic", str(conf), tap])  # reinstalling does not duplicate
+    assert conf.read_text().count("org.whirl.Whirl") == 3
+    hooks.main(["remove", "-", str(conf)])
+    assert "whirl" not in conf.read_text()

@@ -13,6 +13,7 @@ from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
+from whirl import compositor
 from whirl.ui.wheel import Wheel
 
 TITLE = "Whirl wheel"  # the KWin script gives focus to the window with this caption
@@ -53,7 +54,8 @@ class Overlay(QWidget):
         self.setGeometry(screen.geometry())
         g = screen.geometry()
         self._pos = (g.width() / 2, g.height() / 2) if x is None else (x, y)
-        self.showFullScreen()
+        # COSMIC draws nothing behind a full-screen window: the file manager to drag from would vanish.
+        self.showMaximized() if compositor.cosmic() else self.showFullScreen()
         self.wheel.place(*self._pos)
         self.activateWindow()
         self.wheel.setFocus()

@@ -281,3 +281,24 @@ def test_bar_hides_keys_without_kwin(qapp, png):
     w.keys = False
     w.grab()
     assert len(w._mode_rects) == 3
+
+
+def test_open_wheel_catches_lone_ctrl_and_alt_on_gnome(qapp, png):
+    def tap(w, k, mods=Qt.NoModifier, between=None):
+        QApplication.sendEvent(w, QKeyEvent(QEvent.KeyPress, k, mods))
+        if between:
+            key(w, between)
+        QApplication.sendEvent(w, QKeyEvent(QEvent.KeyRelease, k, Qt.NoModifier))
+
+    w, _, gone = make([png])
+    tap(w, Qt.Key_Control)
+    assert w.mode == "convert"  # elsewhere the desktop catches the keys
+    w.own_keys = True
+    tap(w, Qt.Key_Control, Qt.ControlModifier, between=Qt.Key_A)  # Ctrl+A is no tap
+    assert w.mode == "convert"
+    tap(w, Qt.Key_Control)
+    assert w.mode == "tools"
+    tap(w, Qt.Key_Alt)
+    assert w.mode == "actions" and not gone
+    tap(w, Qt.Key_Alt)
+    assert gone

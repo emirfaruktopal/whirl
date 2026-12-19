@@ -149,3 +149,63 @@ def copy() -> bool:
         return True
     finally:
         conn.close()
+
+
+def _array(body: bytes, offset: int = 0) -> list[int]:
+    length = struct.unpack_from("=I", body, offset)[0]
+    return list(struct.unpack_from(f"={length // 4}I", body, offset + 4))
+
+
+def _str(body: bytes, offset: int = 0) -> str:
+    length = struct.unpack_from("=I", body, offset)[0]
+    return body[offset + 4:offset + 4 + length - 1].decode(errors="replace")
+
+
+ACTIVATED = 2  # in the state arrays of both toplevel protocols
+
+
+def focused_app_id() -> str | None:
+    """app_id of the focused window, for compositors without their own IPC: labwc,
+    Wayfire, river and niri offer wlr-foreign-toplevel-management, COSMIC its own
+    toplevel-info on top of ext-foreign-toplevel-list. None when neither is offered."""
+    conn = _Connection()
+    try:
+        registry = conn.new_id()
+        conn.send(1, 1, _uint(registry))
+        found = _globals(conn.roundtrip(), registry)
+        if "zwlr_foreign_toplevel_manager_v1" in found:
+            manager = _bind(conn, registry, found, "zwlr_foreign_toplevel_manager_v1", 3)
+            app_ids, active = {}, set()
+            for obj, opcode, body in conn.roundtrip() + conn.roundtrip():
+                if obj != manager and opcode == 1:  # handle.app_id
+                    app_ids[obj] = _str(body)
+                elif obj != manager and opcode == 4 and ACTIVATED in _array(body):  # handle.state
+                    active.add(obj)
+            return next((app_ids[h] for h in active if h in app_ids), "")
+        cosmic = found.get("zcosmic_toplevel_info_v1")
+        if cosmic and cosmic[1] >= 2 and "ext_foreign_toplevel_list_v1" in found:
+            info = _bind(conn, registry, found, "zcosmic_toplevel_info_v1", 3)
+            listing = _bind(conn, registry, found, "ext_foreign_toplevel_list_v1", 1)
+            app_ids, cosmic_of, active = {}, {}, None
+            for obj, opcode, body in conn.roundtrip():
+                if obj == listing and opcode == 0:  # list.toplevel: a new ext handle
+                    handle, cosmic_handle = struct.unpack_from("=I", body)[0], conn.new_id()
+                    cosmic_of[cosmic_handle] = handle
+                    conn.send(info, 1, _uint(cosmic_handle), _uint(handle))  # get_cosmic_toplevel
+                elif obj != listing and opcode == 3:  # ext handle.app_id
+                    app_ids[obj] = _str(body)
+            # cosmic-comp sends the states on its next refresh, not in reply to the request.
+            waiting = set(cosmic_of)
+            for _ in range(10):
+                for obj, opcode, body in conn.roundtrip():
+                    if obj in cosmic_of and opcode == 8:  # cosmic handle.state
+                        waiting.discard(obj)
+                        if ACTIVATED in _array(body):
+                            active = cosmic_of[obj]
+                if not waiting:
+                    break
+                time.sleep(0.05)
+            return app_ids.get(active, "")
+        return None
+    finally:
+        conn.close()

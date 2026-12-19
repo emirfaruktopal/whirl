@@ -12,9 +12,9 @@ A radial file converter and action wheel for Linux desktops.
 | :--- | :--- | :--- |
 | KDE Plasma 6 | Tap **Shift**, **Ctrl** or **Alt** alone over a file manager or the desktop | The selection |
 | XFCE, Cinnamon, MATE and other X11 sessions | Tap **Shift**, **Ctrl** or **Alt** alone over a file manager or the desktop | The selection |
-| Sway, Hyprland | Tap **Shift**, **Ctrl** or **Alt** alone over a file manager | The selection |
-| GNOME | Tap **Shift** alone over a file manager or the desktop; choose Tools or Actions in the bar above the wheel | The selection |
-| Other Wayland sessions (COSMIC, …) | A keyboard shortcut you assign to `whirl --wheel convert` (and `tools`, `actions`) | Files copied with `Ctrl+C` in any file manager |
+| Sway, Hyprland, labwc, Wayfire, COSMIC | Tap **Shift**, **Ctrl** or **Alt** alone over a file manager | The selection |
+| GNOME | Tap **Shift** alone over a file manager or the desktop; then tap **Ctrl** or **Alt** to switch to Tools or Actions | The selection |
+| niri, river and other Wayland sessions | A keyboard shortcut you assign to `whirl --wheel convert` (and `tools`, `actions`) | Files copied with `Ctrl+C` in any file manager |
 | Everywhere | Right-click a file → Open With → Whirl, or click the tray icon | The file you opened, or files dragged onto the wheel |
 
 `./install.sh` detects the desktop and the distribution, installs the missing packages with the distribution's package manager (it asks for your password) and sets this up itself; nothing else needs configuring. To read the selection, `whirl` presses `Ctrl+C` in the file manager for you, reads the files and puts the previous clipboard back. When the wheel opens without files, it shows "Buraya bırakın" (drop here): drag files onto it from any file manager. Wayland desktops do not let applications watch the keyboard, so each desktop is hooked up through its own means (see How It Works); `whirl` deliberately does not read `/dev/input`, which would need permission to see every keystroke.
@@ -54,6 +54,11 @@ Installs for the current user to `~/.local/share/whirl`, with a `~/.local/bin/wh
 
 - **Sway:** writes `~/.config/sway/whirl.conf` (starts `whirl`, binds the three keys, and floats the wheel over the other windows) and adds one `include` line to `~/.config/sway/config`. Run `swaymsg reload` or log in again.
 - **Hyprland:** writes `~/.config/hypr/whirl.lua` and adds one `pcall(dofile, …)` line to `hyprland.lua` (Hyprland 0.57 and later), or `whirl.conf` and one `source` line to `hyprland.conf` (older versions). Run `hyprctl reload`.
+- **labwc:** adds three marked `<keybind … onRelease="yes">` lines to `~/.config/labwc/rc.xml` (starting from `/etc/xdg/labwc/rc.xml` when you have none) and `whirl &` to `~/.config/labwc/autostart`. Run `labwc --reconfigure`.
+- **Wayfire:** adds three `<shift>`/`<ctrl>`/`<alt>` modifier bindings to the `[command]` section and `whirl` to `[autostart]` in `wayfire.ini`. Wayfire reloads it by itself.
+- **COSMIC:** adds three modifier-only shortcuts to `~/.config/cosmic/com.system76.CosmicSettings.Shortcuts/v1/custom`, next to your own. COSMIC reloads it by itself.
+
+  These three have no include directive, so the lines go into your own file; every one names `org.whirl.Whirl` (or `whirl_`), and uninstalling removes exactly those. Wayfire and COSMIC bind the modifier, not the left key, so the right Shift, Ctrl and Alt open the wheels too.
 - **GNOME:** installs a small Shell extension and enables it. Log out and back in once. It takes over GNOME's "locate pointer" key (sets it to Shift), because that is the only lone-key detection GNOME offers; uninstalling hands it back.
 
 `./install.sh --uninstall` removes all of these.
@@ -68,7 +73,8 @@ whirl --wheel tools
 whirl --wheel actions
 ```
 
-- **GNOME** (for Tools and Actions): Settings → Keyboard → View and Customize Shortcuts → Custom Shortcuts.
+- **niri:** `binds { Mod+Shift+C { spawn "whirl" "--wheel" "convert"; } }` in `~/.config/niri/config.kdl` (niri 26.04 cannot bind a lone tap yet).
+- **river 0.5:** in the window manager you run with river, which holds the key bindings.
 - **Cinnamon / MATE / XFCE / Budgie** without `python-xlib`: Keyboard settings → Shortcuts → Add custom shortcut.
 
 Then copy files in your file manager (`Ctrl+C`) and press the shortcut. On Wayland the wheel opens in the middle of the screen; on X11 it opens at the cursor.
@@ -88,7 +94,7 @@ Restart `whirl` from the tray menu (`Çık`, then launch it again) to load the n
 ./install.sh --uninstall
 ```
 
-Removes the installed files, the autostart entry, the three KWin shortcuts, the Sway/Hyprland lines and the GNOME extension (custom shortcuts you added yourself stay until you remove them). Settings in `~/.config/whirl` are left in place.
+Removes the installed files, the autostart entry, the three KWin shortcuts, the Sway, Hyprland, labwc, Wayfire and COSMIC lines and the GNOME extension (custom shortcuts you added yourself stay until you remove them). Settings in `~/.config/whirl` are left in place.
 
 ## Wheels
 
@@ -139,8 +145,8 @@ whirl --version           # Print the version
 | Key / Action | Description |
 | :--- | :--- |
 | `Shift` (tap alone) | Open the Convert wheel |
-| `Ctrl` (tap alone; not on GNOME) | Open the Tools wheel |
-| `Alt` (tap alone; not on GNOME) | Open the Actions wheel |
+| `Ctrl` (tap alone) | Open the Tools wheel (GNOME: switch to it while a wheel is open) |
+| `Alt` (tap alone) | Open the Actions wheel (GNOME: switch to it while a wheel is open) |
 | Your own shortcuts (other desktops) | `whirl --wheel convert`, `tools`, `actions` |
 | Left Click | Choose the slice under the cursor; click a name in the bar above the wheel to switch wheels |
 | Arrows, `Tab` / `Shift+Tab` | Move between slices |
@@ -165,8 +171,8 @@ The theme can also be changed from the tray menu (`Tema`). The accent colour is 
 
 On Wayland an application cannot read the global keyboard or another application's selection, so `whirl` uses only what each desktop offers to every application:
 
-- **Files:** every file manager copies its selection on `Ctrl+C`, as `text/uri-list` or `x-special/gnome-copied-files`. `whirl` presses `Ctrl+C` in the file manager, reads the files and puts the previous clipboard back (the copy may still appear in a clipboard history). It presses the keys with XTEST on X11, with KWin's `org_kde_kwin_fake_input` on KDE Plasma, and with `zwp_virtual_keyboard_v1` on Sway, Hyprland and other wlroots-based compositors (`whirl/wlkeys.py` speaks these Wayland protocols directly), and reads the clipboard with `wl-paste` on Wayland and with Qt on X11. On GNOME, the Shell extension presses the keys and reads the clipboard itself. Dolphin gets its Copy action over D-Bus instead of keys. Drag and drop and "Open With" work the same way in every toolkit.
-- **Keys:** on KDE Plasma, a **KWin script** (`whirl/kwin/whirl.js`) registers lone Shift, Ctrl and Alt with `kglobalaccel`; when one is tapped over a file manager, KWin sends the key, the window and the cursor position over D-Bus. On X11, `whirl/x11keys.py` watches the keyboard with the RECORD extension and presses `Ctrl+C` in the file manager with XTEST. On Sway and Hyprland, the compositor's own release bindings (`bindsym --release Shift_L`, `hl.bind("Shift_L", …, { release = true })`) fire only on a lone tap and call `whirl` over D-Bus with `gdbus`; `whirl` then asks `swaymsg` or `hyprctl` which window is in front. On GNOME, a Shell extension (`whirl/gnome/`) uses Mutter's lone-key detection for "locate pointer", which allows one key. Elsewhere, the desktop's own shortcut runs `whirl --wheel`, which reaches the running instance over the D-Bus session bus.
+- **Files:** every file manager copies its selection on `Ctrl+C`, as `text/uri-list` or `x-special/gnome-copied-files`. `whirl` presses `Ctrl+C` in the file manager, reads the files and puts the previous clipboard back (the copy may still appear in a clipboard history). It presses the keys with XTEST on X11, with KWin's `org_kde_kwin_fake_input` on KDE Plasma, and with `zwp_virtual_keyboard_v1` on Sway, Hyprland, labwc, Wayfire and COSMIC (`whirl/wayland.py` speaks these Wayland protocols directly), and reads the clipboard with `wl-paste` on Wayland and with Qt on X11. On GNOME, the Shell extension presses the keys and reads the clipboard itself. Dolphin gets its Copy action over D-Bus instead of keys. Drag and drop and "Open With" work the same way in every toolkit.
+- **Keys:** on KDE Plasma, a **KWin script** (`whirl/kwin/whirl.js`) registers lone Shift, Ctrl and Alt with `kglobalaccel`; when one is tapped over a file manager, KWin sends the key, the window and the cursor position over D-Bus. On X11, `whirl/x11keys.py` watches the keyboard with the RECORD extension and presses `Ctrl+C` in the file manager with XTEST. On Sway and Hyprland, the compositor's own release bindings (`bindsym --release Shift_L`, `hl.bind("Shift_L", …, { release = true })`) fire only on a lone tap and call `whirl` over D-Bus with `gdbus`; `whirl` then asks `swaymsg` or `hyprctl` which window is in front. labwc (`onRelease="yes"`), Wayfire (modifier bindings) and COSMIC (modifier-only shortcuts) do the same from their own configs; there `whirl` finds the window in front through `wlr-foreign-toplevel-management`, or COSMIC's `zcosmic_toplevel_info_v1`. On GNOME, a Shell extension (`whirl/gnome/`) uses Mutter's lone-key detection for "locate pointer", which allows one key; once the wheel is open it has the keyboard, so it catches lone Ctrl and Alt itself. Elsewhere, the desktop's own shortcut runs `whirl --wheel`, which reaches the running instance over the D-Bus session bus.
 - **Drawing:** the wheel is a transparent full-screen window on the screen that holds the cursor.
 
 On the Plasma desktop, the keys work too: `whirl` presses `Ctrl+C` there as well (not tested yet), or drag an icon and tap the key, or drop it onto the empty wheel.
@@ -176,11 +182,12 @@ Tested so far:
 - **KDE Plasma 6 (Wayland):** the lone keys with Dolphin, `whirl --wheel` with copied files, the drop prompt and "Open With" in a real session; in a nested KWin 6.8 with Nemo, a lone Shift made Nemo copy through `org_kde_kwin_fake_input`, the wheel opened with both selected files and the clipboard got its old content back.
 - **Sway 1.12** (headless, Nemo): lone Shift, Ctrl and Alt typed through a virtual keyboard opened the three wheels with the selection, and the clipboard was put back. Earlier, by hand with Dolphin: Shift+A and Ctrl+C do not open a wheel, and dragging a file onto the wheel works; Shift+click does open a wheel, and the wheel opens in the middle of the screen because Sway does not report the cursor position.
 - **Hyprland 0.57** (nested, Nemo): the automatic copy, with the tap sent over D-Bus, because Hyprland did not run its bindings for the test's virtual keyboard; the lone keys themselves were tested by hand with Dolphin.
+- **labwc 0.20, Wayfire 0.11** (headless) **and COSMIC 1.12** (`cosmic-comp` nested), each with Nemo and the config lines `./install.sh` writes: lone Shift, Ctrl and Alt through a virtual keyboard opened the three wheels with both selected files, and the clipboard was put back. `./install.sh` and `--uninstall` on copies of existing configs left them byte for byte as before.
 - **XFCE** (xfwm4 and Thunar on X11): a lone Shift opened the wheel with Thunar's selection.
 - **GNOME Shell 51** (headless, in a container): the extension loads, a lone Shift reaches it over Nautilus and it calls `whirl`; the copy itself could not be checked there, because the test's injected keys did not reach Nautilus.
 - **`./install.sh`** in Debian 13, Fedora 45 and openSUSE Tumbleweed containers: it installed PySide6 and every tool, and `whirl` imports.
 
-Not tested yet: Cinnamon and MATE, Thunar on Wayland, Hyprland's older `hyprland.conf` lines, and Ubuntu 24.04, which has no PySide6 package.
+Not tested yet: switching wheels with Ctrl and Alt in a real GNOME session (only in a unit test), COSMIC with tiling turned on, a real labwc session started from `/etc/xdg/labwc/rc.xml`, Cinnamon and MATE, Thunar on Wayland, Hyprland's older `hyprland.conf` lines, and Ubuntu 24.04, which has no PySide6 package.
 
 ## Contributing
 
