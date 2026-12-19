@@ -34,7 +34,8 @@ Only `PySide6` is required. Every other tool is optional: a missing one greys ou
 | Documents, slides, sheets | `libreoffice-fresh pandoc-cli` | `libreoffice pandoc` | `libreoffice pandoc` | `libreoffice pandoc` |
 | Archives | `libarchive` | `libarchive-tools` | `bsdtar` | `bsdtar` |
 | Clipboard, notifications | `wl-clipboard libnotify` | `wl-clipboard libnotify-bin` | `wl-clipboard libnotify` | `wl-clipboard libnotify-tools` |
-| Lone keys on X11 | `python-xlib` | `python3-xlib` | `python3-xlib` | `python313-python-xlib` |
+| Lone keys and copying on X11 | `python-xlib` | `python3-xlib` | `python3-xlib` | `python313-python-xlib` |
+| D-Bus calls (`gdbus`) | `glib2` | `libglib2.0-bin` | `glib2` | `glib2-tools` |
 
 On Fedora, the `ffmpeg-free` package lacks the H.264 encoder used for MP4; install `ffmpeg` from RPM Fusion. On openSUSE, the Python packages carry the interpreter's version (`python313-…` for Python 3.13). On Wayland (except GNOME), reading the selection needs `wl-clipboard`; X11 needs `python-xlib`.
 
@@ -125,7 +126,7 @@ PDF to DOCX and PPTX go through LibreOffice's PDF import: the layout is kept, bu
 ## CLI Usage
 
 ```sh
-whirl                     # Start in the tray (on KDE, also register the Shift, Ctrl and Alt shortcuts)
+whirl                     # Start in the tray and hook up the Shift, Ctrl and Alt keys
 whirl --wheel MODE        # Open a wheel (convert, tools, actions) with the files copied to the clipboard
 whirl --open FILE...      # Open the convert wheel for these files in the middle of the screen
 whirl --version           # Print the version
@@ -137,9 +138,9 @@ whirl --version           # Print the version
 
 | Key / Action | Description |
 | :--- | :--- |
-| `Shift` (tap alone, KDE) | Open the Convert wheel |
-| `Ctrl` (tap alone, KDE) | Open the Tools wheel |
-| `Alt` (tap alone, KDE) | Open the Actions wheel |
+| `Shift` (tap alone) | Open the Convert wheel |
+| `Ctrl` (tap alone; not on GNOME) | Open the Tools wheel |
+| `Alt` (tap alone; not on GNOME) | Open the Actions wheel |
 | Your own shortcuts (other desktops) | `whirl --wheel convert`, `tools`, `actions` |
 | Left Click | Choose the slice under the cursor; click a name in the bar above the wheel to switch wheels |
 | Arrows, `Tab` / `Shift+Tab` | Move between slices |
@@ -147,7 +148,7 @@ whirl --version           # Print the version
 | `1`–`9` | Choose a slice directly |
 | `Esc`, Right Click, click on the centre or outside | Close the wheel (during a job, hide it) |
 
-A key pressed together with another key (`Shift+A`, `Ctrl+C`) or with a mouse button (`Ctrl+click`, `Alt+drag`) does not open a wheel. The shortcuts can be changed in System Settings → Shortcuts → KWin, under "Whirl".
+A key pressed together with another key (`Shift+A`, `Ctrl+C`) or with a mouse button (`Ctrl+click`, `Alt+drag`) does not open a wheel; on Sway, `Shift+click` does. On KDE, the shortcuts can be changed in System Settings → Shortcuts → KWin, under "Whirl".
 
 ## Configuration
 
@@ -174,7 +175,7 @@ Tested so far:
 
 - **KDE Plasma 6 (Wayland):** the lone keys with Dolphin, `whirl --wheel` with copied files, the drop prompt and "Open With" in a real session; in a nested KWin 6.8 with Nemo, a lone Shift made Nemo copy through `org_kde_kwin_fake_input`, the wheel opened with both selected files and the clipboard got its old content back.
 - **Sway 1.12** (headless, Nemo): lone Shift, Ctrl and Alt typed through a virtual keyboard opened the three wheels with the selection, and the clipboard was put back. Earlier, by hand with Dolphin: Shift+A and Ctrl+C do not open a wheel, and dragging a file onto the wheel works; Shift+click does open a wheel, and the wheel opens in the middle of the screen because Sway does not report the cursor position.
-- **Hyprland 0.57** (nested, Nemo): the automatic copy, with the tap sent over D-Bus, because Hyprland runs no bindings for virtual keyboards; the lone keys themselves were tested by hand with Dolphin.
+- **Hyprland 0.57** (nested, Nemo): the automatic copy, with the tap sent over D-Bus, because Hyprland did not run its bindings for the test's virtual keyboard; the lone keys themselves were tested by hand with Dolphin.
 - **XFCE** (xfwm4 and Thunar on X11): a lone Shift opened the wheel with Thunar's selection.
 - **GNOME Shell 51** (headless, in a container): the extension loads, a lone Shift reaches it over Nautilus and it calls `whirl`; the copy itself could not be checked there, because the test's injected keys did not reach Nautilus.
 - **`./install.sh`** in Debian 13, Fedora 45 and openSUSE Tumbleweed containers: it installed PySide6 and every tool, and `whirl` imports.
