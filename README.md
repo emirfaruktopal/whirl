@@ -6,6 +6,8 @@ A radial file converter and action wheel for Linux desktops.
 
 `whirl` opens a wheel of formats, tools and actions for the files you pick in any file manager. It converts between 40+ formats, edits images, PDFs, video and audio, and moves files around, using local tools (`ImageMagick`, `FFmpeg`, `LibreOffice`, `Pandoc`, `Poppler`). No file ever leaves your computer. It is written in Python with `PySide6`, works on Wayland and X11, and needs no special permissions. The interface follows the desktop's language.
 
+[![Whirl demo video, 45 seconds](assets/whirl-tanitim-poster.jpg)](assets/whirl-tanitim.mp4)
+
 ## Desktop Support
 
 | Desktop | Open the wheel | Files come from |
