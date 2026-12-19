@@ -93,11 +93,11 @@ def test_svg_to_jpg(tmp_path):
 def test_image_tools(png):
     before = png.read_bytes()
     small = ok(convert.convert(png, "tool:half"))
-    assert small.name == "foto (küçük).png"
+    assert small.name == "foto (small).png"
     import subprocess
     size = subprocess.run(["magick", "identify", "-format", "%wx%h", str(small)], capture_output=True, text=True).stdout
     assert size == "32x24"
-    assert ok(convert.convert(png, "tool:compress")).name == "foto (sıkıştırılmış).png"
+    assert ok(convert.convert(png, "tool:compress")).name == "foto (compressed).png"
     rotated = ok(convert.convert(png, "tool:rotate"))
     assert subprocess.run(["magick", "identify", "-format", "%wx%h", str(rotated)],
                           capture_output=True, text=True).stdout == "48x64"
@@ -109,7 +109,7 @@ def test_image_tools(png):
 def test_pdf_tools(pdf):
     split = ok(convert.convert(pdf, "tool:pdf-split"))
     pages = sorted(split.iterdir())
-    assert split.is_dir() and split.name == "rapor (sayfalar)" and len(pages) == 2
+    assert split.is_dir() and split.name == "rapor (pages)" and len(pages) == 2
     merged = ok(convert.convert(pages, "tool:pdf-merge"))
     assert formats.sniff(merged) == "pdf"
     assert formats.sniff(ok(convert.convert(pdf, "tool:pdf-compress"))) == "pdf"
@@ -130,7 +130,7 @@ def test_audio_tools(video, tool, fmt):
 
 def test_zip_and_menus(png, pdf):
     out = ok(convert.convert([png, pdf], "tool:zip"))
-    assert out.name == "Arşiv.zip" and sorted(zipfile.ZipFile(out).namelist()) == ["foto.png", "rapor.pdf"]
+    assert out.name == "Archive.zip" and sorted(zipfile.ZipFile(out).namelist()) == ["foto.png", "rapor.pdf"]
     gz = png.parent / "paket.tar.gz"
     gz.write_bytes(b"\x1f\x8b" + b"\0" * 20)
     assert ok(convert.convert([gz], "tool:zip")).name == "paket.zip"

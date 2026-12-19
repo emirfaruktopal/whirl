@@ -94,7 +94,7 @@ def test_unknown_file(qapp, tmp_path):
     f = tmp_path / "x.zzz"
     f.write_bytes(b"?")
     w, _, _ = make([f])
-    assert w.slices == [] and w.title == "Desteklenmeyen tür"
+    assert w.slices == [] and w.title == "Unsupported type"
 
 
 def test_queue_keeps_going_after_a_failure(qapp, png, tmp_path):
@@ -267,7 +267,7 @@ def test_prompt_wheel_waits_for_a_drop(qapp, png):
     o = Overlay()
     o.show_wheel([], 300, 300, prompt=True)
     pump(DRAG_WAIT_MS + 200)
-    assert o.isVisible() and o.wheel.title == "Buraya bırakın"  # stays until a drop or Esc
+    assert o.isVisible() and o.wheel.title == "Drop here"  # stays until a drop or Esc
     QApplication.sendEvent(o.wheel, QMouseEvent(QEvent.MouseMove, QPointF(5, 5), QPointF(5, 5),
                                                 Qt.NoButton, Qt.NoButton, Qt.NoModifier))
     assert o.isVisible()  # moving the pointer toward the file manager must not close it

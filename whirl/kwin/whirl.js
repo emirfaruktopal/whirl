@@ -37,5 +37,5 @@ var FILE_MANAGERS = /dolphin|nautilus|thunar|nemo|caja|pcmanfm|krusader|doublecm
 workspace.windowAdded.connect(function (w) {
     if (String(w.resourceClass) !== "whirl") return;
     if (w.caption === "Whirl wheel") workspace.activeWindow = w;
-    if (w.caption === "Whirl rafı") w.keepAbove = true;
+    if (w.caption === "Whirl shelf") w.keepAbove = true;
 });

@@ -10,6 +10,11 @@ import shutil
 import sys
 from pathlib import Path
 
+if __package__:
+    from whirl.i18n import _
+else:  # run by path from install.sh
+    from i18n import _
+
 # Arch name -> {family: names}. A family not listed uses the Arch name. openSUSE names
 # Python modules after the interpreter's version: {py} becomes python313 and so on.
 _NAMES = {
@@ -65,7 +70,7 @@ def packages(arch_names: str, fam: str | None = None) -> str:
 def install_hint(arch_names: str, fam: str | None = None) -> str:
     fam = family() if fam is None else fam
     names = packages(arch_names, fam)
-    return f"{_INSTALL[fam]} {names}" if fam in _INSTALL else f"Paket yöneticinizle kurun: {names}"
+    return f"{_INSTALL[fam]} {names}" if fam in _INSTALL else _("Install with your package manager: {packages}").format(packages=names)
 
 
 if __name__ == "__main__":  # used by install.sh: python3 whirl/distro.py PKG...

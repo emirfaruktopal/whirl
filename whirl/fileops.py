@@ -13,6 +13,7 @@ import shutil
 from pathlib import Path
 
 from whirl.convert import _publish
+from whirl.i18n import _
 
 
 def copy_to(src: Path, folder: Path) -> Path:
@@ -35,6 +36,6 @@ def move_to(src: Path, folder: Path) -> Path:
         dst = copy_to(src, folder)  # another disk: copy first
         if dst.stat().st_size != src.stat().st_size:
             dst.unlink()
-            raise OSError(f"{src.name} eksik kopyalandı; kaynak yerinde bırakıldı") from exc
+            raise OSError(_("{file} was copied incompletely; the original was left in place").format(file=src.name)) from exc
     os.unlink(src)
     return dst

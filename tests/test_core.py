@@ -1,4 +1,5 @@
 import math
+from pathlib import Path
 
 from whirl import formats, geometry as g
 from whirl.engines.base import Engine
@@ -213,3 +214,36 @@ def test_compositor_hooks_add_and_remove_only_their_lines(tmp_path):
     assert conf.read_text().count("org.whirl.Whirl") == 3
     hooks.main(["remove", "-", str(conf)])
     assert "whirl" not in conf.read_text()
+
+
+def test_language_follows_the_locale_variables():
+    from whirl import i18n
+    assert i18n.languages({"LANG": "pt_BR.UTF-8"}) == ["pt_BR", "pt"]
+    assert i18n.languages({"LANG": "de_DE.UTF-8", "LANGUAGE": "fr:en"})[:2] == ["fr", "en"]
+    assert i18n.languages({"LC_ALL": "C", "LANGUAGE": "fr"}) == ["C"]  # gettext ignores LANGUAGE under C
+    assert i18n.load(["pt_BR", "pt"])[0] == "pt" and i18n.load(["zh_HK", "zh"])[0] == "zh_HK"
+    assert i18n.load(["xx", "en", "tr"]) == ("en", {})  # English is a choice, not a miss
+    code, tr = i18n.load(["tr_TR", "tr"])
+    assert code == "tr" and tr["Convert"] == "Dönüştür"
+
+
+def test_catalogs_cover_every_text_with_the_same_placeholders():
+    import ast
+    import json
+    import re
+    root = Path(__file__).parent.parent
+    keys = set()
+    for f in set((root / "whirl").rglob("*.py")) - {root / "whirl" / "i18n.py"}:
+        for node in ast.walk(ast.parse(f.read_text())):
+            if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "_" and node.args:
+                assert isinstance(node.args[0], ast.Constant), f"{f}: _() needs a literal text"
+                keys.add(node.args[0].value)
+    keys |= set(re.findall(r'\bsay "([^"]+)"', (root / "install.sh").read_text()))
+    marks = lambda text: sorted(re.findall(r"\{\w*\}|%s", text))  # noqa: E731
+    catalogs = sorted((root / "whirl" / "locale").glob("*.json"))
+    assert len(catalogs) >= 20
+    for path in catalogs:
+        catalog = json.loads(path.read_text(encoding="utf-8"))
+        assert set(catalog) == keys, (path.name, keys ^ set(catalog))
+        for key, text in catalog.items():
+            assert text and marks(text) == marks(key), (path.name, key, text)

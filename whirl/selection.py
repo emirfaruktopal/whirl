@@ -19,6 +19,8 @@ from pathlib import Path
 from typing import Callable
 from urllib.parse import unquote, urlparse
 
+from whirl.i18n import _
+
 URI_LIST = "text/uri-list"
 COPY_TIMEOUT = 0.6  # seconds to wait for the file manager to fill the clipboard
 
@@ -123,7 +125,7 @@ def active_dolphin_window(pid: int) -> tuple[str, str]:
     service = f"org.kde.dolphin-{pid}"
     windows = dolphin_windows(service)
     if not windows:
-        raise SelectionError("Dolphin'e D-Bus üzerinden ulaşılamadı")
+        raise SelectionError(_("Could not reach Dolphin over D-Bus"))
     for path in windows:
         if _gdbus(service, path, "org.kde.dolphin.MainWindow.isActiveWindow") == "(true,)":
             return service, path
@@ -138,7 +140,7 @@ def dolphin_selection(pid: int) -> list[Path]:
 
     def copy() -> None:
         if _gdbus(service, path, "org.kde.KMainWindow.activateAction", "edit_copy") is None:
-            raise SelectionError("Dolphin 'Kopyala' eylemi çalıştırılamadı")
+            raise SelectionError(_("Could not run Dolphin's Copy action"))
 
     return copied_files(copy)
 
@@ -161,7 +163,7 @@ def copied_files(copy: Callable[[], object]) -> list[Path]:
     try:
         _lines(watcher, 0.15)  # the watcher reports the current clipboard once on start
         if copy() is False:
-            raise SelectionError("Bu masaüstü Whirl'ün Ctrl+C göndermesine izin vermiyor")
+            raise SelectionError(_("This desktop does not let Whirl press Ctrl+C"))
         changed = _lines(watcher, COPY_TIMEOUT, first_only=True) > 0
         mime = next((t for t in FILE_TYPES if t in clipboard_types()), None) if changed else None
         # gnome-copied-files starts with "copy" or "cut"; parse_uri_list skips that line.

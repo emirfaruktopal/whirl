@@ -34,6 +34,7 @@ Thank you for considering contributing to `whirl`. All contributors and maintain
 * `whirl/convert.py` — Runs one conversion or tool safely: temp file, cancel, progress, verification, no-overwrite publishing.
 * `whirl/helpers.py` — Multi-step conversions run as a child process so they can be cancelled.
 * `whirl/ui/` — The wheel, its full-screen overlay, the job queue and progress window, and the shelf.
+* `whirl/i18n.py` and `whirl/locale/` — Interface language: write texts in English inside `_("…")` (or `say "…"` in `install.sh`) and add the translation to every `whirl/locale/*.json`; a test checks that each catalog has every text with the same `{placeholders}`.
 
 ## Running and Testing
 

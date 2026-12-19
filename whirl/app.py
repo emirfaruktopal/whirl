@@ -10,12 +10,14 @@ import sys
 import threading
 from pathlib import Path
 
-from PySide6.QtCore import QFile, QMimeData, QObject, QPoint, QSettings, Qt, QTimer, Signal
+from PySide6.QtCore import (QFile, QLibraryInfo, QLocale, QMimeData, QObject, QPoint, QSettings, Qt, QTimer,
+                            QTranslator, Signal)
 from PySide6.QtDBus import QDBusConnection, QDBusMessage
 from PySide6.QtGui import QActionGroup, QCursor, QGuiApplication, QIcon
 from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMenu, QSystemTrayIcon
 
-from whirl import __version__, compositor, convert, distro, fileops, kwin, notify, selection, wayland, x11keys
+from whirl import __version__, compositor, convert, distro, fileops, i18n, kwin, notify, selection, wayland, x11keys
+from whirl.i18n import _
 from whirl.tools import TOOLS, terminal
 
 ICON = Path(__file__).with_name("whirl.svg")
@@ -73,7 +75,7 @@ class Whirl(QObject):
         self.overlay.blocked.connect(self.blocked)
         self.queue.batch_done.connect(self.report)
         self.bridge.selected.connect(self._selected)
-        self.bridge.failed.connect(lambda msg: notify.notify("Seçim okunamadı", msg, icon="dialog-warning"))
+        self.bridge.failed.connect(lambda msg: notify.notify(_("Could not read the selection"), msg, icon="dialog-warning"))
         self.bridge.action.connect(self.on_action)
         service.wheel.connect(self.on_wheel)
         service.open_files.connect(lambda files: self.overlay.show_wheel([Path(f) for f in files]))
@@ -92,10 +94,10 @@ class Whirl(QObject):
         app.aboutToQuit.connect(self.shutdown)
         if not self.shift_ready and not self.settings.value("shortcut_hint_shown", False, bool):
             # Outside Plasma only the desktop's own shortcut settings can start a wheel.
-            notify.notify("Whirl için bir kısayol ekleyin",
-                          "Masaüstü ayarlarınızda bir tuşa şu komutu atayın:\nwhirl --wheel convert\n"
-                          "(araçlar için tools, eylemler için actions). Dosyaları önce kopyalayın (Ctrl+C) "
-                          "ya da açılan çarka sürükleyin.", icon=icon_name())
+            notify.notify(_("Add a shortcut for Whirl"),
+                          _("In your desktop settings, assign this command to a key:\nwhirl --wheel convert\n"
+                            "(tools for Tools, actions for Actions). Copy the files first (Ctrl+C) "
+                            "or drag them onto the wheel that opens."), icon=icon_name())
             self.settings.setValue("shortcut_hint_shown", True)
 
     # ---- setup -------------------------------------------------------------
@@ -109,22 +111,22 @@ class Whirl(QObject):
         if not QSystemTrayIcon.isSystemTrayAvailable():
             return None
         tray = QSystemTrayIcon(icon(), self)
-        tray.setToolTip("Whirl — dosya yöneticisinde Shift, Ctrl ya da Alt'a dokunun" if self.shift_ready
-                        else "Whirl — kısayol: whirl --wheel convert")
+        tray.setToolTip(_("Whirl — tap Shift, Ctrl or Alt in a file manager") if self.shift_ready
+                        else _("Whirl — shortcut: whirl --wheel convert"))
         tray.activated.connect(lambda reason: reason == QSystemTrayIcon.Trigger and self.on_wheel(
             "convert", "cli", 0, -1, -1, ""))
         menu = QMenu()
-        theme = menu.addMenu("Tema")
+        theme = menu.addMenu(_("Theme"))
         group = QActionGroup(theme)
         current = self.settings.value("theme", "system")
-        for key, label in (("system", "Sistem"), ("light", "Açık"), ("dark", "Koyu")):
+        for key, label in (("system", _("System")), ("light", _("Light")), ("dark", _("Dark"))):
             act = theme.addAction(label)
             act.setCheckable(True)
             act.setChecked(key == current)
             act.triggered.connect(lambda _=False, k=key: self.apply_theme(k))
             group.addAction(act)
         menu.addSeparator()
-        menu.addAction("Çık", self.app.quit)
+        menu.addAction(_("Quit"), self.app.quit)
         tray.setContextMenu(menu)
         tray.show()
         self._menu = menu
@@ -288,7 +290,7 @@ class Whirl(QObject):
                 selection._wl_copy("--type", "text/plain;charset=utf-8", data=text.encode())
             else:  # X11, or Wayland without wl-clipboard: Qt owns it while Whirl runs
                 QGuiApplication.clipboard().setText(text)
-            notify.notify("Yol kopyalandı", "\n".join(map(str, files[:4])), icon=icon_name())
+            notify.notify(_("Path copied"), "\n".join(map(str, files[:4])), icon=icon_name())
         elif action == "act:terminal":
             folder = files[0].parent
             subprocess.Popen(terminal(folder), cwd=folder, start_new_session=True,
@@ -297,7 +299,7 @@ class Whirl(QObject):
             self.send(files)
         elif action in ("act:copy", "act:move"):
             move = action == "act:move"
-            folder = QFileDialog.getExistingDirectory(None, "Nereye taşınsın?" if move else "Nereye kopyalansın?",
+            folder = QFileDialog.getExistingDirectory(None, _("Move to") if move else _("Copy to"),
                                                       str(files[0].parent))
             if folder:
                 threading.Thread(target=self._copy, args=(files, Path(folder), move), daemon=True).start()
@@ -310,10 +312,12 @@ class Whirl(QObject):
                 done.append(convert.Result(f, "", "ok", out))
             except OSError as exc:
                 errors.append(f"{f.name}: {exc.strerror or exc}")
-        verb = "taşındı" if move else "kopyalandı"
-        body = f"{len(done)} dosya {verb} → {folder}" + "".join(f"\n{e}" for e in errors[:4])
-        notify.notify(f"Dosyalar {verb}" if done else "Yapılamadı", body,
-                      icon=icon_name() if done else "dialog-error", actions={"show": "Klasörde göster"} if done else {},
+        title = _("Files moved") if move else _("Files copied")
+        body = _("Files: {count} → {folder}").format(count=len(done), folder=folder)
+        body += "".join(f"\n{e}" for e in errors[:4])
+        notify.notify(title if done else _("Could not do it"), body,
+                      icon=icon_name() if done else "dialog-error",
+                      actions={"show": _("Show in folder")} if done else {},
                       on_action=lambda key: self.bridge.action.emit(key, done))
 
     def send(self, files: list[Path]) -> None:
@@ -324,12 +328,12 @@ class Whirl(QObject):
             out = ""
         devices = dict(line.split(" ", 1) for line in out.splitlines() if " " in line)
         if not devices:
-            notify.notify("Bağlı cihaz yok", "KDE Connect ile eşleşmiş ve erişilebilir bir cihaz bulunamadı.",
+            notify.notify(_("No connected device"), _("No device paired with KDE Connect is reachable."),
                           icon="dialog-warning")
             return
         name = next(iter(devices.values()))
         if len(devices) > 1:
-            name, ok = QInputDialog.getItem(None, "Whirl", "Hangi cihaza gönderilsin?", list(devices.values()), 0, False)
+            name, ok = QInputDialog.getItem(None, "Whirl", _("Send to which device?"), list(devices.values()), 0, False)
             if not ok:
                 return
         device = next(i for i, n in devices.items() if n == name)
@@ -337,8 +341,9 @@ class Whirl(QObject):
         def share():
             failed = [f.name for f in files if subprocess.run(
                 ["kdeconnect-cli", "-d", device, "--share", str(f)], capture_output=True, timeout=60).returncode]
-            notify.notify("Gönderildi" if not failed else "Gönderilemedi",
-                          f"{len(files) - len(failed)} dosya → {name}" + "".join(f"\n{n}" for n in failed[:4]),
+            notify.notify(_("Sent") if not failed else _("Could not send"),
+                          _("Files: {count} → {device}").format(count=len(files) - len(failed), device=name)
+                          + "".join(f"\n{n}" for n in failed[:4]),
                           icon=icon_name() if not failed else "dialog-error")
 
         threading.Thread(target=share, daemon=True).start()
@@ -346,9 +351,10 @@ class Whirl(QObject):
     # ---- results -----------------------------------------------------------
 
     def blocked(self, fmt: str, package: str) -> None:
-        what = TOOLS[fmt].label if fmt in TOOLS else fmt.upper() if ":" not in fmt else "Bu işlem"
-        notify.notify(f"{what}: araç eksik",
-                      f"'{distro.packages(package)}' gerekli.\nKurmak için: {distro.install_hint(package)}",
+        what = TOOLS[fmt].label if fmt in TOOLS else fmt.upper() if ":" not in fmt else _("This action")
+        notify.notify(_("{action}: a tool is missing").format(action=what),
+                      _("'{packages}' is needed.\nTo install: {command}").format(
+                          packages=distro.packages(package), command=distro.install_hint(package)),
                       icon="dialog-warning")
 
     def report(self, results: list) -> None:
@@ -356,20 +362,21 @@ class Whirl(QObject):
         ok = by["ok"]
         tool = results[0].fmt in TOOLS
         if len(results) == 1 and ok:
-            title, body = TOOLS[ok[0].fmt].label if tool else "Dönüştürüldü", f"{ok[0].output.name} oluşturuldu"
+            title = TOOLS[ok[0].fmt].label if tool else _("Converted")
+            body = _("{file} created").format(file=ok[0].output.name)
         else:
-            words = {"ok": "tamamlandı" if tool else "dönüştürüldü", "failed": "hata", "skipped": "atlandı",
-                     "cancelled": "iptal"}
-            body = ", ".join(f"{len(v)} {words[k]}" for k, v in by.items() if v)
-            title = ("Tamamlandı" if ok else "Yapılamadı") if tool else \
-                ("Dönüştürme tamamlandı" if ok else "Dönüştürme yapılamadı")
+            words = {"ok": _("Done: {count}") if tool else _("Converted: {count}"), "failed": _("Failed: {count}"),
+                     "skipped": _("Skipped: {count}"), "cancelled": _("Cancelled: {count}")}
+            body = ", ".join(words[k].format(count=len(v)) for k, v in by.items() if v)
+            title = (_("Done") if ok else _("Could not do it")) if tool else \
+                (_("Conversion done") if ok else _("Conversion failed"))
         for r in (by["failed"] + by["skipped"])[:4]:
             body += f"\n{r.src.name}: {r.message}"
         actions = {}
         if len(ok) == 1:
-            actions["open"] = "Aç"
+            actions["open"] = _("Open")
         if ok:
-            actions |= {"show": "Klasörde göster", "undo": "Geri al"}
+            actions |= {"show": _("Show in folder"), "undo": _("Undo")}
         notify.notify(title, body, icon=icon_name() if ok else "dialog-error", actions=actions,
                       on_action=lambda key: self.bridge.action.emit(key, ok), critical=bool(by["failed"]) and not ok)
 
@@ -380,17 +387,18 @@ class Whirl(QObject):
             notify.show_in_folder(ok[0].output)
         elif key == "undo":
             kept = sum(not (convert.can_undo(r) and QFile.moveToTrash(str(r.output))) for r in ok)
-            notify.notify("Geri alındı" if not kept else "Kısmen geri alındı",
-                          "Oluşturulan dosyalar çöpe taşındı." if not kept
-                          else f"{kept} dosya sonradan değiştiği için bırakıldı.", icon=icon_name())
+            notify.notify(_("Undone") if not kept else _("Partly undone"),
+                          _("The created files were moved to the trash.") if not kept
+                          else _("Files kept because they changed since: {count}").format(count=kept),
+                          icon=icon_name())
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="whirl", description="Whirl: dosyaları seçin ya da kopyalayın, çarktan seçin")
+    p = argparse.ArgumentParser(prog="whirl", description=_("Whirl: select or copy files, then pick from the wheel"))
     p.add_argument("--version", action="version", version=__version__)
-    p.add_argument("--open", nargs="*", metavar="DOSYA", help="çarkı bu dosyalar için ekranın ortasında aç")
+    p.add_argument("--open", nargs="*", metavar=_("FILE"), help=_("open the wheel for these files in the middle of the screen"))
     p.add_argument("--wheel", choices=["convert", "tools", "actions"],
-                   help="çarkı panodaki (kopyalanmış) dosyalarla aç; masaüstü kısayollarına atamak için")
+                   help=_("open the wheel with the copied files on the clipboard; for desktop shortcuts"))
     args = p.parse_args(sys.argv[1:] if argv is None else argv)
     files = [str(Path(f).resolve()) for f in args.open or []]
 
@@ -400,6 +408,9 @@ def main(argv: list[str] | None = None) -> int:
     app.setApplicationDisplayName("Whirl")
     app.setWindowIcon(icon())
     app.setQuitOnLastWindowClosed(False)
+    qt_texts = QTranslator(app)  # the buttons of Qt's own dialogs, in Whirl's language
+    if qt_texts.load(QLocale(i18n.LANGUAGE), "qtbase", "_", QLibraryInfo.path(QLibraryInfo.TranslationsPath)):
+        app.installTranslator(qt_texts)
 
     service = kwin.Service()
     if not service.register():
@@ -414,7 +425,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.wheel:
             call("Wheel", args.wheel, "cli", 0, -1, -1, "")
         else:
-            print("Whirl zaten çalışıyor.", file=sys.stderr)
+            print(_("Whirl is already running."), file=sys.stderr)
         return 0
     whirl = Whirl(app, service)
     if files:

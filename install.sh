@@ -26,6 +26,13 @@ COSMIC=$CONF/cosmic/com.system76.CosmicSettings.Shortcuts/v1/custom
 UUID=whirl@emirfaruktopal.github.io
 EXT=$DATA/gnome-shell/extensions/$UUID
 
+# Messages in the desktop's language (whirl/locale/); %s marks where the arguments go.
+say() {
+    fmt=$(python3 "$SRC/whirl/i18n.py" "$1")
+    shift
+    printf "$fmt\n" "$@"
+}
+
 add_line() {  # file line
     grep -qxF "$2" "$1" && return 0
     [ -z "$(tail -c1 "$1")" ] || echo >> "$1"  # no newline at the end
@@ -74,7 +81,7 @@ if [ "${1:-}" = "--uninstall" ]; then
             gsettings reset org.gnome.desktop.interface locate-pointer
         fi
     fi
-    echo "Whirl kaldırıldı."
+    say "Whirl was removed."
     exit 0
 fi
 
@@ -84,18 +91,18 @@ install_packages() {
     cmd=$(python3 "$SRC/whirl/distro.py" "$@")
     case "$cmd" in
         sudo\ *) if [ -t 0 ]; then
-                     echo "Eksik paketler kuruluyor: ${cmd#sudo }"
+                     say "Installing missing packages: %s" "${cmd#sudo }"
                      $cmd && return 0
                  fi ;;
     esac
-    echo "Kurulamadı. Kendiniz kurun: $cmd"
+    say "Could not install. Install it yourself: %s" "$cmd"
     return 1
 }
 
 if ! python3 -c "import PySide6.QtWidgets, PySide6.QtDBus" 2>/dev/null; then
     install_packages pyside6 || true
     if ! python3 -c "import PySide6.QtWidgets, PySide6.QtDBus" 2>/dev/null; then
-        echo "PySide6 bulunamadı; dağıtımınızda paketi yoksa: pip install --user PySide6-Essentials"
+        say "PySide6 not found; if your distribution has no package for it: %s" "pip install --user PySide6-Essentials"
         exit 1
     fi
 fi
@@ -116,7 +123,7 @@ else
     python3 -c "import Xlib" 2>/dev/null || missing="$missing python-xlib"
 fi
 if [ -n "$missing" ]; then
-    install_packages $missing || echo "  (bunlar olmadan ilgili dilimler gri görünür)"
+    install_packages $missing || say "  (without them the matching slices are greyed out)"
 fi
 
 mkdir -p "$APP" "$BIN" "$DATA/applications" "$CONF/autostart" "$DATA/icons/hicolor/scalable/apps"
@@ -140,10 +147,10 @@ if [ -f "$SWAY" ]; then
         echo "bindsym --release Alt_L exec $TAP actions tap 0 0 0 none"
         # A fullscreen window hides the windows behind it; float the wheel over them instead.
         echo 'for_window [app_id="^whirl$" title="^Whirl wheel"] floating enable, fullscreen disable, border none, resize set width 100 ppt height 100 ppt, move position 0 0'
-        echo 'for_window [app_id="^whirl$" title="^Whirl rafı"] floating enable, sticky enable'
+        echo 'for_window [app_id="^whirl$" title="^Whirl shelf"] floating enable, sticky enable'
     } > "$CONF/sway/whirl.conf"
     add_line "$SWAY" "$SWAY_LINE"
-    echo "Sway: kısayollar eklendi (swaymsg reload ile hemen etkinleşir)"
+    say "%s: shortcuts added (%s applies them now)" Sway "swaymsg reload"
 fi
 # Hyprland 0.57 and later read only hyprland.lua; older ones read hyprland.conf.
 if [ -f "$HYPR_LUA" ]; then
@@ -156,11 +163,11 @@ if [ -f "$HYPR_LUA" ]; then
         echo 'hl.window_rule({ name = "whirl-wheel", match = { class = "whirl", title = "Whirl wheel.*" },'
         echo '    float = true, suppress_event = "fullscreen", move = "0 0", size = "monitor_w monitor_h",'
         echo '    no_anim = true, border_size = 0, rounding = 0, no_shadow = true, no_blur = true })'
-        echo 'hl.window_rule({ name = "whirl-shelf", match = { class = "whirl", title = "Whirl rafı.*" },'
+        echo 'hl.window_rule({ name = "whirl-shelf", match = { class = "whirl", title = "Whirl shelf.*" },'
         echo '    float = true, pin = true })'
     } > "$CONF/hypr/whirl.lua"
     add_line "$HYPR_LUA" "$HYPR_LUA_LINE"
-    echo "Hyprland: kısayollar eklendi (hyprctl reload ile hemen etkinleşir)"
+    say "%s: shortcuts added (%s applies them now)" Hyprland "hyprctl reload"
 fi
 if [ -f "$HYPR" ]; then
     {
@@ -170,7 +177,7 @@ if [ -f "$HYPR" ]; then
         echo "bindr = ALT, Alt_L, exec, $TAP actions tap 0 0 0 none"
     } > "$CONF/hypr/whirl.conf"
     add_line "$HYPR" "$HYPR_LINE"
-    echo "Hyprland (eski yapılandırma): kısayollar eklendi"
+    say "%s: shortcuts added" "Hyprland (hyprland.conf)"
 fi
 # labwc, Wayfire and COSMIC have no include directive: whirl/hooks.py adds marked lines.
 if command -v labwc >/dev/null; then
@@ -181,26 +188,26 @@ if command -v labwc >/dev/null; then
     python3 "$SRC/whirl/hooks.py" add labwc "$LABWC" "$TAP"
     [ -f "$LABWC_AUTOSTART" ] || : > "$LABWC_AUTOSTART"
     add_line "$LABWC_AUTOSTART" "whirl &"
-    echo "labwc: kısayollar eklendi (labwc --reconfigure ile hemen etkinleşir)"
+    say "%s: shortcuts added (%s applies them now)" labwc "labwc --reconfigure"
 fi
 if command -v wayfire >/dev/null; then
     python3 "$SRC/whirl/hooks.py" add wayfire "$WAYFIRE" "$TAP"
-    echo "Wayfire: kısayollar eklendi"
+    say "%s: shortcuts added" Wayfire
 fi
 if command -v cosmic-comp >/dev/null; then
     python3 "$SRC/whirl/hooks.py" add cosmic "$COSMIC" "$TAP"
-    echo "COSMIC: kısayollar eklendi"
+    say "%s: shortcuts added" COSMIC
 fi
 if command -v gnome-shell >/dev/null; then
     rm -rf "$EXT"
     mkdir -p "$EXT"
     cp "$SRC/whirl/gnome/metadata.json" "$SRC/whirl/gnome/extension.js" "$EXT/"
     gnome_enabled +
-    echo "GNOME: Shift eklentisi kuruldu; etkinleşmesi için oturumu bir kez kapatıp açın"
+    say "GNOME: the Shift extension is installed; log out and back in once to turn it on"
     if [ "$(gsettings get org.gnome.shell disable-user-extensions 2>/dev/null)" = "true" ]; then
-        echo "  Not: kullanıcı eklentileri kapalı; Uzantılar uygulamasından açın"
+        say "  Note: user extensions are turned off; turn them on in the Extensions app"
     fi
 fi
 
-echo "Kuruldu. Başlatmak için: whirl  (oturum açılışında otomatik başlar)"
-case ":$PATH:" in *":$BIN:"*) ;; *) echo "Not: $BIN PATH içinde değil." ;; esac
+say "Installed. To start it: %s  (it starts by itself at login)" whirl
+case ":$PATH:" in *":$BIN:"*) ;; *) say "Note: %s is not in PATH." "$BIN" ;; esac

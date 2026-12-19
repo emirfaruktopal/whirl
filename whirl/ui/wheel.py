@@ -9,6 +9,7 @@ from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPalette
 from PySide6.QtWidgets import QWidget
 
 from whirl import distro, formats, geometry, tools
+from whirl.i18n import _
 from whirl.registry import Target, targets_for
 
 ACCENT = QColor("#14806F")  # sea green, chosen by the user
@@ -16,9 +17,9 @@ ACCENT_TEXT = QColor("#FFFFFF")
 INNER, OUTER = 52.0, 156.0
 MAX_SLICES = 8
 # Wheel, the key that opens it, and its name; the bar above the wheel shows all three.
-MODES = [("convert", "Shift", "Dönüştür"), ("tools", "Ctrl", "Araçlar"), ("actions", "Alt", "Eylemler")]
+MODES = [("convert", "Shift", _("Convert")), ("tools", "Ctrl", _("Tools")), ("actions", "Alt", _("Actions"))]
 OWN_KEYS = {Qt.Key_Control: "tools", Qt.Key_Alt: "actions"}
-DWELL_MS = 400  # resting a drag on "Diğer…" turns the page (a drop would end the drag)
+DWELL_MS = 400  # resting a drag on "More…" turns the page (a drop would end the drag)
 _mime = QMimeDatabase()
 
 
@@ -100,13 +101,13 @@ class Wheel(QWidget):
         self.pages, self.page, self.hover = paginate(targets), 0, None
         self.busy, self.fill, self._fill_to, self.outcome = None, 0.0, 0.0, ""
         if not self.files:
-            self.title = "Buraya bırakın" if self.prompt else "Dosya yok"
+            self.title = _("Drop here") if self.prompt else _("No files")
         elif not found:
-            self.title = "Desteklenmeyen tür"
+            self.title = _("Unsupported type")
         elif not targets:
-            self.title = "Araç yok" if self.mode == "tools" else "Ortak format yok"
+            self.title = _("No tools") if self.mode == "tools" else _("No common format")
         else:
-            self.title = self.files[0].name if len(self.files) == 1 else f"{len(self.files)} dosya"
+            self.title = self.files[0].name if len(self.files) == 1 else _("{count} files").format(count=len(self.files))
         self.update()
 
     def set_mode(self, mode: str) -> None:
@@ -298,7 +299,7 @@ class Wheel(QWidget):
             self._mode_rects.append((r, mode))
             x += w + 4
 
-    def paintEvent(self, _):
+    def paintEvent(self, event):
         if not self.files and not self.prompt:
             return
         p = QPainter(self)
@@ -355,7 +356,7 @@ class Wheel(QWidget):
             p.setPen(muted if t is not None and not t.ready else ACCENT_TEXT if lit else text)
             p.setFont(label_font)
             if t is None:
-                p.drawText(QRectF(mid.x() - 40, mid.y() - 10, 80, 20), Qt.AlignCenter, "Diğer…")
+                p.drawText(QRectF(mid.x() - 40, mid.y() - 10, 80, 20), Qt.AlignCenter, _("More…"))
                 continue
             icon = slice_icon(t)
             if not icon.isNull():
@@ -375,11 +376,11 @@ class Wheel(QWidget):
             big.setPointSizeF(big.pointSizeF() + 4)
             p.setFont(big)
             p.setPen(text)
-            status = {"ok": "✓", "failed": "Hata"}.get(self.outcome, f"%{int(self.fill * 100)}")
+            status = {"ok": "✓", "failed": _("Error")}.get(self.outcome, _("{percent}%").format(percent=int(self.fill * 100)))
             p.drawText(QRectF(c.x() - INNER, c.y() - 20, 2 * INNER, 24), Qt.AlignCenter, status)
             p.setFont(small)
             p.setPen(muted)
-            hint = {"ok": "Tamam", "failed": "Bildirime bakın"}.get(self.outcome, "Esc: arka plan")
+            hint = {"ok": _("Done"), "failed": _("See the notification")}.get(self.outcome, _("Esc: background"))
             p.drawText(QRectF(c.x() - INNER, c.y() + 5, 2 * INNER, 16), Qt.AlignCenter, hint)
             return
         p.setFont(small)

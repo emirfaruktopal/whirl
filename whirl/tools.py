@@ -1,7 +1,7 @@
 """Ctrl wheel (tools) and Alt wheel (actions).
 
 A tool is an Engine that edits instead of converting: same temp file, verification
-and no-overwrite publishing in convert.py. Its output gets a suffix ("foto (küçük).jpg").
+and no-overwrite publishing in convert.py. Its output gets a suffix ("photo (small).jpg").
 Actions (send, shelf, copy, move, path, terminal) are run by the app; only zip goes
 through convert.py, because it creates a file.
 """
@@ -12,6 +12,7 @@ from pathlib import Path
 
 from whirl.engines.base import HELPER, Engine
 from whirl.engines.ffmpeg import _ARGS, FFmpeg
+from whirl.i18n import _
 from whirl.registry import Target
 
 _RASTER = frozenset({"png", "jpg", "webp", "avif", "tiff", "bmp", "heic"})
@@ -56,22 +57,22 @@ class _Magick(Tool):
 
 
 class Compress(_Magick):
-    id, label, icon, suffix = "tool:compress", "Sıkıştır", "archive-insert", "sıkıştırılmış"
+    id, label, icon, suffix = "tool:compress", _("Compress"), "archive-insert", _("compressed")
     ops = ["-strip", "-quality", "75", "-define", "png:compression-level=9"]
 
 
 class Half(_Magick):
-    id, label, icon, suffix = "tool:half", "Yarıya küçült", "transform-scale", "küçük"
+    id, label, icon, suffix = "tool:half", _("Halve the size"), "transform-scale", _("small")
     ops = ["-resize", "50%"]
 
 
 class Rotate(_Magick):
-    id, label, icon, suffix = "tool:rotate", "Döndür 90°", "object-rotate-right", "döndürülmüş"
+    id, label, icon, suffix = "tool:rotate", _("Rotate 90°"), "object-rotate-right", _("rotated")
     ops = ["-auto-orient", "-rotate", "90"]
 
 
 class ImagesToPdf(Tool):
-    id, label, icon, suffix = "tool:topdf", "Tek PDF yap", "application-pdf", "pdf"
+    id, label, icon, suffix = "tool:topdf", _("Make one PDF"), "application-pdf", "pdf"
     binaries, package, inputs, group = ("magick",), "imagemagick", _RASTER | {"gif"}, True
 
     def out(self, src_fmt):
@@ -82,7 +83,7 @@ class ImagesToPdf(Tool):
 
 
 class PdfCompress(Tool):
-    id, label, icon, suffix = "tool:pdf-compress", "Sıkıştır", "archive-insert", "sıkıştırılmış"
+    id, label, icon, suffix = "tool:pdf-compress", _("Compress"), "archive-insert", _("compressed")
     binaries, package, inputs = ("gs",), "ghostscript", frozenset({"pdf"})
 
     def run(self, srcs, dst, src_fmt):
@@ -91,7 +92,7 @@ class PdfCompress(Tool):
 
 
 class PdfMerge(Tool):
-    id, label, icon, suffix = "tool:pdf-merge", "Birleştir", "merge", "birleştirilmiş"
+    id, label, icon, suffix = "tool:pdf-merge", _("Merge"), "merge", _("merged")
     binaries, package, inputs, group, min_files = ("pdfunite",), "poppler", frozenset({"pdf"}), True, 2
 
     def run(self, srcs, dst, src_fmt):
@@ -99,7 +100,7 @@ class PdfMerge(Tool):
 
 
 class PdfSplit(Tool):
-    id, label, icon, suffix = "tool:pdf-split", "Sayfalara böl", "edit-cut", "sayfalar"
+    id, label, icon, suffix = "tool:pdf-split", _("Split into pages"), "edit-cut", _("pages")
     binaries, package, inputs, is_multi = ("pdfseparate",), "poppler", frozenset({"pdf"}), True
 
     def run(self, srcs, dst, src_fmt):
@@ -121,7 +122,7 @@ class _FF(Tool, FFmpeg):
 
 
 class VideoCompress(_FF):
-    id, label, icon, suffix, inputs = "tool:video-compress", "Sıkıştır", "archive-insert", "sıkıştırılmış", _VIDEO
+    id, label, icon, suffix, inputs = "tool:video-compress", _("Compress"), "archive-insert", _("compressed"), _VIDEO
     args = ["-c:v", "libx264", "-crf", "28", "-preset", "medium", "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart"]
 
@@ -130,12 +131,12 @@ class VideoCompress(_FF):
 
 
 class Mute(_FF):
-    id, label, icon, suffix, inputs = "tool:mute", "Sesi kaldır", "audio-volume-muted", "sessiz", _VIDEO
+    id, label, icon, suffix, inputs = "tool:mute", _("Remove the sound"), "audio-volume-muted", _("muted"), _VIDEO
     args = ["-map", "0:v", "-c", "copy", "-an"]
 
 
 class Frame(_FF):
-    id, label, icon, suffix, inputs = "tool:frame", "Kare al", "camera-photo", "kare", _VIDEO
+    id, label, icon, suffix, inputs = "tool:frame", _("Grab a frame"), "camera-photo", _("frame"), _VIDEO
     args = ["-vf", "thumbnail", "-frames:v", "1", "-update", "1"]  # a representative early frame
 
     def out(self, src_fmt):
@@ -143,21 +144,21 @@ class Frame(_FF):
 
 
 class VideoRotate(_FF):
-    id, label, icon, suffix, inputs = "tool:video-rotate", "Döndür 90°", "object-rotate-right", "döndürülmüş", _VIDEO
+    id, label, icon, suffix, inputs = "tool:video-rotate", _("Rotate 90°"), "object-rotate-right", _("rotated"), _VIDEO
 
     def ffargs(self, src_fmt):
         return ["-vf", "transpose=1", *_ARGS[src_fmt]]
 
 
 class Normalize(_FF):
-    id, label, icon, suffix, inputs = "tool:normalize", "Ses düzeyini eşitle", "audio-volume-high", "eşitlenmiş", _AUDIO
+    id, label, icon, suffix, inputs = "tool:normalize", _("Even out the volume"), "audio-volume-high", _("normalized"), _AUDIO
 
     def ffargs(self, src_fmt):
         return ["-af", "loudnorm", "-ar", "48000", *_ARGS[src_fmt]]  # loudnorm outputs 192 kHz
 
 
 class AudioCompress(_FF):
-    id, label, icon, suffix, inputs = "tool:audio-compress", "Sıkıştır (MP3)", "archive-insert", "sıkıştırılmış", _AUDIO
+    id, label, icon, suffix, inputs = "tool:audio-compress", _("Compress (MP3)"), "archive-insert", _("compressed"), _AUDIO
     args = ["-vn", "-c:a", "libmp3lame", "-b:a", "128k"]
 
     def out(self, src_fmt):
@@ -165,12 +166,12 @@ class AudioCompress(_FF):
 
 
 class StripTags(_FF):
-    id, label, icon, suffix, inputs = "tool:strip", "Etiketleri sil", "edit-clear", "etiketsiz", _AUDIO
+    id, label, icon, suffix, inputs = "tool:strip", _("Remove the tags"), "edit-clear", _("untagged"), _AUDIO
     args = ["-map", "0:a", "-map_metadata", "-1", "-c", "copy"]
 
 
 class Zip(Tool):
-    id, label, icon, group = "tool:zip", "Zip yap", "application-zip", True
+    id, label, icon, group = "tool:zip", _("Make a zip"), "application-zip", True
 
     def available(self):
         return True
@@ -180,7 +181,7 @@ class Zip(Tool):
 
     def stem(self, srcs):
         from whirl.formats import out_name
-        return out_name(srcs[0]) if len(srcs) == 1 else "Arşiv"
+        return out_name(srcs[0]) if len(srcs) == 1 else _("Archive")
 
     def run(self, srcs, dst, src_fmt):
         return HELPER + ["zip", _abs(dst), *map(_abs, srcs)]
@@ -192,12 +193,12 @@ TOOLS: dict[str, Tool] = {t.id: t for t in [
 
 # (id, label, theme icon, binary needed, package)
 ACTIONS = [
-    ("act:send", "Telefona gönder", "kdeconnect", "kdeconnect-cli", "kdeconnect"),
-    ("act:shelf", "Rafa koy", "window-pin", "", ""),
-    ("act:copy", "Kopyala…", "edit-copy", "", ""),
-    ("act:move", "Taşı…", "edit-move", "", ""),
-    ("act:path", "Yolu kopyala", "edit-copy-path", "", ""),
-    ("act:terminal", "Terminal", "utilities-terminal", "", ""),
+    ("act:send", _("Send to phone"), "kdeconnect", "kdeconnect-cli", "kdeconnect"),
+    ("act:shelf", _("Put on the shelf"), "window-pin", "", ""),
+    ("act:copy", _("Copy…"), "edit-copy", "", ""),
+    ("act:move", _("Move…"), "edit-move", "", ""),
+    ("act:path", _("Copy the path"), "edit-copy-path", "", ""),
+    ("act:terminal", _("Terminal"), "utilities-terminal", "", ""),
 ]
 
 # Terminal emulators and how each is told where to start; the rest start in their cwd.

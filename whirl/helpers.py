@@ -1,6 +1,6 @@
 """Multi-step conversions, run as a child process so convert.py can cancel them.
 
-Standard library only and no whirl imports: engines run it by path
+Standard library only, and of Whirl only i18n.py: engines run it by path
 (python helpers.py OP ...), so it works however Whirl itself was started.
 Every op writes only to the destination it is given.
 """
@@ -18,6 +18,11 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+if __package__:
+    from whirl.i18n import _
+else:  # run by path, as the engines do
+    from i18n import _
+
 
 def run(argv: list[str]) -> None:
     subprocess.run(argv, check=True, stdin=subprocess.DEVNULL, stdout=sys.stderr)
@@ -34,7 +39,7 @@ def soffice(src: str, dst: str, infilter: str, spec: str, pages: str = "") -> No
         run(argv + ([f"--infilter={infilter}"] if infilter else []) + [str(Path(src).resolve())])
         made = list(out.iterdir()) if out.is_dir() else []
         if len(made) != 1:
-            sys.exit("LibreOffice çıktı üretmedi")
+            sys.exit(_("LibreOffice produced no output"))
         if pages:
             pdftoppm(str(made[0]), dst, pages, Path(src).stem)
         else:
@@ -70,7 +75,7 @@ def subtitles(src: str, dst: str, fmt: str) -> None:
     text = Path(src).read_text(encoding="utf-8-sig", errors="replace").replace("\r\n", "\n")
     blocks = [b for b in re.split(r"\n\s*\n", text.strip()) if "-->" in b]
     if not blocks:
-        sys.exit("Altyazı satırı bulunamadı")
+        sys.exit(_("No subtitle lines found"))
     out = []
     for i, block in enumerate(blocks, 1):
         lines = block.splitlines()
@@ -117,4 +122,4 @@ if __name__ == "__main__":
         {"soffice": soffice, "lo_epub": lo_epub, "pdf_epub": pdf_epub, "subtitles": subtitles, "table": table,
          "zip": make_zip, "pdftoppm": pdftoppm}[op](*args)
     except subprocess.CalledProcessError as exc:
-        sys.exit(f"{os.path.basename(exc.cmd[0])} başarısız oldu (çıkış kodu {exc.returncode})")
+        sys.exit(_("{program} failed (exit code {code})").format(program=os.path.basename(exc.cmd[0]), code=exc.returncode))

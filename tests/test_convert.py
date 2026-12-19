@@ -59,7 +59,7 @@ def test_read_only_folder(png):
         r = convert.convert(png, "jpg")
     finally:
         os.chmod(png.parent, 0o755)
-    assert r.status == "failed" and "yazılamıyor" in r.message
+    assert r.status == "failed" and "Cannot write" in r.message
 
 
 def test_progress_and_cancel(video):

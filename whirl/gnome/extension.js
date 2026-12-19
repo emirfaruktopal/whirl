@@ -38,7 +38,7 @@ export default class WhirlExtension extends Extension {
             const title = window.get_title() ?? '';
             if (title.startsWith('Whirl wheel'))
                 Main.activateWindow(window);
-            else if (title.startsWith('Whirl rafı'))
+            else if (title.startsWith('Whirl shelf'))
                 window.make_above();
         });
     }

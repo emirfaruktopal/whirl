@@ -12,6 +12,7 @@ from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QProgressBar, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 from whirl import convert
+from whirl.i18n import _
 from whirl.tools import TOOLS
 
 SHOW_AFTER_MS = 700  # quick conversions finish before the window would flash up
@@ -47,7 +48,7 @@ class JobQueue(QObject):
                 try:  # one broken file must never stop the others
                     r = convert.convert(f, fmt, ev, lambda x: self.progress.emit(job, x))
                 except Exception as exc:  # noqa: BLE001
-                    r = convert.Result(f[0] if group else f, fmt, "failed", message=f"Beklenmeyen hata: {exc}")
+                    r = convert.Result(f[0] if group else f, fmt, "failed", message=_("Unexpected error: {error}").format(error=exc))
                 self._cancel.pop(job, None)
                 self.done.emit(job, r)
                 with lock:
@@ -74,7 +75,7 @@ class JobQueue(QObject):
 class ProgressWindow(QWidget):
     def __init__(self, queue: JobQueue):
         super().__init__(None, Qt.Window)
-        self.setWindowTitle("Whirl — Dönüştürmeler")
+        self.setWindowTitle(_("Whirl — Conversions"))
         self.queue, self.rows, self.running = queue, {}, 0
         self.hold = lambda: False  # True while the wheel itself shows the progress
         body = QWidget()
@@ -82,7 +83,7 @@ class ProgressWindow(QWidget):
         self.list.addStretch()
         scroll = QScrollArea(widgetResizable=True)
         scroll.setWidget(body)
-        stop = QPushButton("Tümünü iptal et")
+        stop = QPushButton(_("Cancel all"))
         stop.clicked.connect(queue.cancel_all)
         lay = QVBoxLayout(self)
         lay.addWidget(scroll)
@@ -103,7 +104,7 @@ class ProgressWindow(QWidget):
         row.bar = QProgressBar(textVisible=False, maximumWidth=150)
         row.bar.setRange(0, 0)  # busy until the engine reports progress
         row.status = QLabel()
-        row.stop = QPushButton("İptal")
+        row.stop = QPushButton(_("Cancel"))
         row.stop.clicked.connect(lambda: self.queue.cancel(job))
         h.addWidget(QLabel(f"{name}  →  {fmt}"), 1)
         for w in (row.bar, row.status, row.stop):
@@ -128,7 +129,7 @@ class ProgressWindow(QWidget):
         if row := self.rows.get(job):
             row.bar.setRange(0, 1000)
             row.bar.setValue(1000 if r.status == "ok" else 0)
-            row.status.setText({"ok": "Tamam", "skipped": "Atlandı", "cancelled": "İptal"}.get(r.status, "Hata"))
+            row.status.setText({"ok": _("Done"), "skipped": _("Skipped"), "cancelled": _("Cancelled")}.get(r.status, _("Error")))
             row.status.setToolTip(r.message)
             row.stop.setEnabled(False)
         if not self.running:

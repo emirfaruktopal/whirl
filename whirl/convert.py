@@ -26,6 +26,7 @@ from typing import Callable
 
 from whirl import formats
 from whirl.engines import Engine
+from whirl.i18n import _
 from whirl.registry import engine_for
 
 
@@ -53,7 +54,7 @@ def _publish(tmp: Path, folder: Path, stem: str, ext: str) -> Path:
             return dst
         except FileExistsError:
             continue
-    raise OSError("Boş bir dosya adı bulunamadı")
+    raise OSError(_("No free file name found"))
 
 
 def _kill(proc: subprocess.Popen) -> None:
@@ -77,34 +78,34 @@ def convert(src: Path | list[Path], dst_fmt: str, cancel: threading.Event | None
     fmts = []
     for f in srcs:
         if not f.is_file():
-            return fail(f"Dosya bulunamadı: {f.name}")
+            return fail(_("File not found: {file}").format(file=f.name))
         if not os.access(f, os.R_OK):
-            return fail(f"Dosya okunamıyor (izin yok): {f.name}")
+            return fail(_("Cannot read the file (no permission): {file}").format(file=f.name))
         fmt = formats.detect(f)
         if fmt is None:
-            return fail(f"Dosya türü tanınmadı: {f.name}")
+            return fail(_("File type not recognized: {file}").format(file=f.name))
         fmts.append(fmt)
     fmt = fmts[0]
     if tool:
         if any(f.id not in tool.inputs for f in fmts) and tool.inputs:
-            return fail(f"{tool.label}: {fmt.label} dosyası için değil")
+            return fail(_("{tool}: not for {format} files").format(tool=tool.label, format=fmt.label))
         if not tool.available():
-            return fail(f"{tool.label} için '{tool.package}' gerekli")
+            return fail(_("{tool} needs '{package}'").format(tool=tool.label, package=tool.package))
         engine, out_fmt, stem = tool, tool.out(fmt.id), tool.stem(srcs)
         argv = lambda tmp: tool.run(srcs, tmp, fmt.id)  # noqa: E731
         name = tool.name or tool.label
     else:
         if fmt.id == dst_fmt:
-            return Result(src, dst_fmt, "skipped", message=f"Zaten {fmt.label}")
+            return Result(src, dst_fmt, "skipped", message=_("Already {format}").format(format=fmt.label))
         engine = engine or engine_for(fmt.id, dst_fmt)
         if engine is None:
-            return fail(f"{fmt.label} → {dst_fmt.upper()} için kurulu araç yok")
+            return fail(_("No installed tool for {source} → {target}").format(source=fmt.label, target=dst_fmt.upper()))
         out_fmt, stem = dst_fmt, formats.out_name(src)
         argv = lambda tmp: engine.command(src, tmp, fmt.id, dst_fmt)  # noqa: E731
         name = engine.name
     folder = src.parent
     if not os.access(folder, os.W_OK):
-        return fail(f"Klasöre yazılamıyor: {folder}")
+        return fail(_("Cannot write to the folder: {folder}").format(folder=folder))
 
     ext = formats.FORMATS[out_fmt].extensions[0]
     multi = engine.multi(fmt.id, out_fmt)
@@ -120,7 +121,7 @@ def convert(src: Path | list[Path], dst_fmt: str, cancel: threading.Event | None
     except OSError as exc:
         errlog.close()
         shutil.rmtree(tmp, ignore_errors=True)
-        return fail(f"{name} başlatılamadı: {exc}")
+        return fail(_("Could not start {program}: {error}").format(program=name, error=exc))
 
     def read_progress():
         for line in proc.stdout:
@@ -133,19 +134,19 @@ def convert(src: Path | list[Path], dst_fmt: str, cancel: threading.Event | None
         while proc.poll() is None:
             if cancel.wait(0.05):
                 _kill(proc)
-                return Result(src, dst_fmt, "cancelled", message="İptal edildi")
+                return Result(src, dst_fmt, "cancelled", message=_("Cancelled"))
         reader.join(1)
         if proc.returncode != 0:
             errlog.seek(0)
             lines = errlog.read().decode(errors="replace").strip().splitlines()
-            return fail(f"{name}: {lines[-1] if lines else f'çıkış kodu {proc.returncode}'}")
+            return fail(f"{name}: {lines[-1] if lines else _('exit code {code}').format(code=proc.returncode)}")
         made = sorted(tmp.iterdir()) if multi else [tmp] if tmp.is_file() else []
         if not made or any(f.stat().st_size == 0 for f in made):
-            return fail(f"{name} çıktı üretmedi")
+            return fail(_("{program} produced no output").format(program=name))
         for f in made:
             if not formats.verify(f, out_fmt):
                 got = formats.sniff(f)
-                return fail(f"Çıktı doğrulanamadı: {out_fmt.upper()} beklendi, {got or 'bilinmeyen'} oluştu")
+                return fail(_("Could not verify the output: expected {expected}, got {got}").format(expected=out_fmt.upper(), got=got or _("unknown")))
         if multi and len(made) == 1:
             out = _publish(made[0], folder, stem, ext)
         else:

@@ -7,7 +7,9 @@ from pathlib import Path
 from PySide6.QtCore import QFileInfo, QMimeData, QSize, Qt, QUrl
 from PySide6.QtWidgets import QFileIconProvider, QLabel, QListWidget, QListWidgetItem, QVBoxLayout, QWidget
 
-TITLE = "Whirl rafı"  # the KWin script keeps the window with this caption above others
+from whirl.i18n import _
+
+TITLE = "Whirl shelf"  # not translated: the KWin script keeps the window with this caption above others
 
 
 class _List(QListWidget):
@@ -62,7 +64,7 @@ class Shelf(QWidget):
         self.setWindowTitle(TITLE)
         self.resize(340, 200)
         self.list = _List()
-        self.hint = QLabel("Dosyaları buradan istediğiniz yere sürükleyin. Delete: raftan kaldır.")
+        self.hint = QLabel(_("Drag the files from here to wherever you like. Delete: remove from the shelf."))
         self.hint.setWordWrap(True)
         self.hint.setEnabled(False)
         lay = QVBoxLayout(self)

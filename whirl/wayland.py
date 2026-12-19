@@ -14,6 +14,8 @@ import socket
 import struct
 import time
 
+from whirl.i18n import _
+
 CONTROL_L, C = 0xFFE3, 0x63  # keysyms
 KEY_LEFTCTRL, KEY_C = 29, 46  # evdev codes, for fake_input before version 6
 # Our own keymap, so the key means C whatever the user's layout is. Key 1 (xkb 9) is C,
@@ -73,7 +75,7 @@ class _Connection:
             while len(self.buffer) < 8 or len(self.buffer) < struct.unpack_from("=I", self.buffer, 4)[0] >> 16:
                 data = self.sock.recv(4096)
                 if not data:
-                    raise WaylandError("Wayland bağlantısı kapandı")
+                    raise WaylandError("Wayland connection closed")
                 self.buffer += data
             obj, size_op = struct.unpack_from("=II", self.buffer)
             size, opcode = size_op >> 16, size_op & 0xFFFF
@@ -115,7 +117,7 @@ def copy() -> bool:
         fake = found.get("org_kde_kwin_fake_input")
         if fake and fake[1] >= 4:
             obj = _bind(conn, registry, found, "org_kde_kwin_fake_input", 6)
-            conn.send(obj, 0, _string("Whirl"), _string("Seçili dosyaları okumak"))  # authenticate
+            conn.send(obj, 0, _string("Whirl"), _string(_("Read the selected files")))  # authenticate
             if fake[1] >= 6:  # keyboard_keysym: layout independent
                 keys = [(12, CONTROL_L, 1), (12, C, 1), (12, C, 0), (12, CONTROL_L, 0)]
             else:

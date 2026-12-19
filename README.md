@@ -4,7 +4,7 @@
 
 A radial file converter and action wheel for Linux desktops.
 
-`whirl` opens a wheel of formats, tools and actions for the files you pick in any file manager. It converts between 40+ formats, edits images, PDFs, video and audio, and moves files around, using local tools (`ImageMagick`, `FFmpeg`, `LibreOffice`, `Pandoc`, `Poppler`). No file ever leaves your computer. It is written in Python with `PySide6`, works on Wayland and X11, and needs no special permissions. The interface is in Turkish.
+`whirl` opens a wheel of formats, tools and actions for the files you pick in any file manager. It converts between 40+ formats, edits images, PDFs, video and audio, and moves files around, using local tools (`ImageMagick`, `FFmpeg`, `LibreOffice`, `Pandoc`, `Poppler`). No file ever leaves your computer. It is written in Python with `PySide6`, works on Wayland and X11, and needs no special permissions. The interface follows the desktop's language.
 
 ## Desktop Support
 
@@ -165,7 +165,13 @@ Settings are saved to `~/.config/whirl/whirl.conf`:
 theme=system # system | light | dark
 ```
 
-The theme can also be changed from the tray menu (`Tema`). The accent colour is sea green `#14806F`; everything else follows the desktop's colour scheme.
+The theme can also be changed from the tray menu (Theme). The accent colour is sea green `#14806F`; everything else follows the desktop's colour scheme.
+
+### Language
+
+The interface, the notifications, the names of the files tools create ("photo (small).png") and the installer's messages follow the desktop's language, read from `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` and `LANG`: English, Turkish, German, French, Spanish, Italian, Portuguese, Russian, Ukrainian, Polish, Dutch, Czech, Swedish, Danish, Norwegian, Finnish, Hungarian, Romanian, Greek, Indonesian, Japanese, Chinese (Simplified and Traditional) and Korean. Any other language shows English. To pick one yourself, start `whirl` with, for example, `LANGUAGE=de`.
+
+The English text is the key; each language is a `whirl/locale/<code>.json` file mapping it to a translation. Only the Turkish one was written by a native speaker; corrections are welcome.
 
 ## How It Works
 
