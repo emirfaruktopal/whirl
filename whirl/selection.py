@@ -1,9 +1,9 @@
-"""Read the files selected in a Dolphin window.
+"""Read the files selected in a file manager.
 
-Wayland gives no app access to another app's selection. Dolphin does export its actions
-over D-Bus, so Whirl asks the active Dolphin window to run "Copy" and reads the file
-URLs from the clipboard (wl-clipboard). The user's clipboard is saved first and put
-back afterwards.
+Wayland gives no app access to another app's selection. So Whirl makes the file manager
+copy them (Dolphin runs "Copy" over D-Bus, any other gets Ctrl+C from whirl.wlkeys) and
+reads the file URLs from the clipboard (wl-clipboard). The user's clipboard is saved
+first and put back afterwards.
 """
 
 from __future__ import annotations
@@ -16,10 +16,11 @@ import subprocess
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
 from urllib.parse import unquote, urlparse
 
 URI_LIST = "text/uri-list"
-COPY_TIMEOUT = 0.6  # seconds to wait for Dolphin to fill the clipboard
+COPY_TIMEOUT = 0.6  # seconds to wait for the file manager to fill the clipboard
 
 
 class SelectionError(Exception):
@@ -131,14 +132,26 @@ def active_dolphin_window(pid: int) -> tuple[str, str]:
 
 def dolphin_selection(pid: int) -> list[Path]:
     """Files selected in the active window of Dolphin process `pid`; [] when nothing is."""
-    for tool in ("gdbus", "wl-paste", "wl-copy"):
-        if not shutil.which(tool):
-            raise SelectionError(f"'{tool}' gerekli ({'glib2' if tool == 'gdbus' else 'wl-clipboard'} paketi)")
+    if not shutil.which("gdbus"):
+        raise SelectionError("'gdbus' gerekli (glib2 paketi)")
     service, path = active_dolphin_window(pid)
+
+    def copy() -> None:
+        if _gdbus(service, path, "org.kde.KMainWindow.activateAction", "edit_copy") is None:
+            raise SelectionError("Dolphin 'Kopyala' eylemi çalıştırılamadı")
+
+    return copied_files(copy)
+
+
+def copied_files(copy: Callable[[], object]) -> list[Path]:
+    """Files the focused file manager puts on the clipboard when `copy` makes it copy."""
+    for tool in ("wl-paste", "wl-copy"):
+        if not shutil.which(tool):
+            raise SelectionError(f"'{tool}' gerekli (wl-clipboard paketi)")
     saved = save_clipboard()
     # KWin accepts a client's clipboard write only if its input serial is newer than the
     # last clipboard change (kwin src/wayland/seat.cpp, updateSelection). So the clipboard
-    # must not be touched before Dolphin copies: the Shift key press gave Dolphin a fresh
+    # must not be touched before the file manager copies: the key press gave it a fresh
     # serial, writing anything now would make Dolphin's copy look stale and be dropped.
     # Instead watch for the change; with nothing selected "Copy" does nothing, so no
     # change means no selection (an old file list on the clipboard is not mistaken for it).
@@ -147,12 +160,12 @@ def dolphin_selection(pid: int) -> list[Path]:
     changed = False
     try:
         _lines(watcher, 0.15)  # the watcher reports the current clipboard once on start
-        if _gdbus(service, path, "org.kde.KMainWindow.activateAction", "edit_copy") is None:
-            raise SelectionError("Dolphin 'Kopyala' eylemi çalıştırılamadı")
+        if copy() is False:
+            raise SelectionError("Bu masaüstü Whirl'ün Ctrl+C göndermesine izin vermiyor")
         changed = _lines(watcher, COPY_TIMEOUT, first_only=True) > 0
-        if not changed or URI_LIST not in clipboard_types():
-            return []
-        return [p for p in parse_uri_list(_paste(URI_LIST) or b"") if p.is_file()]
+        mime = next((t for t in FILE_TYPES if t in clipboard_types()), None) if changed else None
+        # gnome-copied-files starts with "copy" or "cut"; parse_uri_list skips that line.
+        return [p for p in parse_uri_list(_paste(mime) or b"") if p.is_file()] if mime else []
     finally:
         watcher.kill()
         watcher.wait()

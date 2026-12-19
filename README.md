@@ -10,33 +10,33 @@ A radial file converter and action wheel for Linux desktops.
 
 | Desktop | Open the wheel | Files come from |
 | :--- | :--- | :--- |
-| KDE Plasma 6 | Tap **Shift**, **Ctrl** or **Alt** alone over a file manager or the desktop | Dolphin: the selection. Other file managers: files copied with `Ctrl+C` |
-| XFCE, Cinnamon, MATE and other X11 sessions | Tap **Shift**, **Ctrl** or **Alt** alone over a file manager or the desktop (needs `python-xlib`) | The selection: `whirl` presses `Ctrl+C` for you, reads the files and puts the clipboard back |
-| Sway, Hyprland | Tap **Shift**, **Ctrl** or **Alt** alone over a file manager | Dolphin: the selection. Other file managers: files copied with `Ctrl+C` |
-| GNOME | Tap **Shift** alone over a file manager or the desktop; choose Tools or Actions in the bar above the wheel | Files copied with `Ctrl+C` |
+| KDE Plasma 6 | Tap **Shift**, **Ctrl** or **Alt** alone over a file manager or the desktop | The selection |
+| XFCE, Cinnamon, MATE and other X11 sessions | Tap **Shift**, **Ctrl** or **Alt** alone over a file manager or the desktop | The selection |
+| Sway, Hyprland | Tap **Shift**, **Ctrl** or **Alt** alone over a file manager | The selection |
+| GNOME | Tap **Shift** alone over a file manager or the desktop; choose Tools or Actions in the bar above the wheel | The selection |
 | Other Wayland sessions (COSMIC, …) | A keyboard shortcut you assign to `whirl --wheel convert` (and `tools`, `actions`) | Files copied with `Ctrl+C` in any file manager |
 | Everywhere | Right-click a file → Open With → Whirl, or click the tray icon | The file you opened, or files dragged onto the wheel |
 
-`./install.sh` detects the desktop and sets this up itself; nothing else needs configuring. When the wheel opens without files, it shows "Buraya bırakın" (drop here): drag files onto it from any file manager. Wayland desktops do not let applications watch the keyboard, so each desktop is hooked up through its own means (see How It Works); `whirl` deliberately does not read `/dev/input`, which would need permission to see every keystroke.
+`./install.sh` detects the desktop and the distribution, installs the missing packages with the distribution's package manager (it asks for your password) and sets this up itself; nothing else needs configuring. To read the selection, `whirl` presses `Ctrl+C` in the file manager for you, reads the files and puts the previous clipboard back. When the wheel opens without files, it shows "Buraya bırakın" (drop here): drag files onto it from any file manager. Wayland desktops do not let applications watch the keyboard, so each desktop is hooked up through its own means (see How It Works); `whirl` deliberately does not read `/dev/input`, which would need permission to see every keystroke.
 
 ## Installation
 
 ### Dependencies
 
-Only `PySide6` is required. Every other tool is optional: a missing one greys out its slices and names the package to install. `./install.sh` prints the install command for your distribution.
+Only `PySide6` is required. Every other tool is optional: a missing one greys out its slices and names the package to install. `./install.sh` installs them all with your distribution's package manager; without a terminal to ask for the password in, it prints the command instead.
 
 | Purpose | Arch / CachyOS | Debian / Ubuntu | Fedora | openSUSE |
 | :--- | :--- | :--- | :--- | :--- |
-| Required | `pyside6` | `pip install --user PySide6-Essentials` | `python3-pyside6` | `python3-pyside6` |
+| Required | `pyside6` | `python3-pyside6.qtwidgets python3-pyside6.qtdbus` (Debian 13, Ubuntu 25.04 and later; older: `pip install --user PySide6-Essentials`) | `python3-pyside6` | `python313-pyside6` |
 | Images | `imagemagick librsvg` | `imagemagick librsvg2-bin` | `ImageMagick librsvg2-tools` | `ImageMagick rsvg-convert` |
-| Video and audio | `ffmpeg` | `ffmpeg` | `ffmpeg` (RPM Fusion) | `ffmpeg` |
+| Video and audio | `ffmpeg` | `ffmpeg` | `ffmpeg-free` | `ffmpeg` |
 | PDF | `poppler ghostscript` | `poppler-utils ghostscript` | `poppler-utils ghostscript` | `poppler-tools ghostscript` |
 | Documents, slides, sheets | `libreoffice-fresh pandoc-cli` | `libreoffice pandoc` | `libreoffice pandoc` | `libreoffice pandoc` |
 | Archives | `libarchive` | `libarchive-tools` | `bsdtar` | `bsdtar` |
 | Clipboard, notifications | `wl-clipboard libnotify` | `wl-clipboard libnotify-bin` | `wl-clipboard libnotify` | `wl-clipboard libnotify-tools` |
-| Lone keys on X11 | `python-xlib` | `python3-xlib` | `python3-xlib` | `python3-python-xlib` |
+| Lone keys on X11 | `python-xlib` | `python3-xlib` | `python3-xlib` | `python313-python-xlib` |
 
-On Fedora, the `ffmpeg-free` package lacks the H.264 encoder used for MP4; install `ffmpeg` from RPM Fusion. `wl-clipboard` is optional too: without it, on X11, or on a compositor that refuses clipboard access to background apps (GNOME), `whirl` reads copied files through Qt once the wheel has focus.
+On Fedora, the `ffmpeg-free` package lacks the H.264 encoder used for MP4; install `ffmpeg` from RPM Fusion. On openSUSE, the Python packages carry the interpreter's version (`python313-…` for Python 3.13). On Wayland (except GNOME), reading the selection needs `wl-clipboard`; X11 needs `python-xlib`.
 
 ### From source
 
@@ -164,11 +164,22 @@ The theme can also be changed from the tray menu (`Tema`). The accent colour is 
 
 On Wayland an application cannot read the global keyboard or another application's selection, so `whirl` uses only what each desktop offers to every application:
 
-- **Files:** every file manager puts copied files on the clipboard as `text/uri-list` or `x-special/gnome-copied-files`; `whirl` reads them with `wl-paste` on Wayland and with Qt on X11. Drag and drop and "Open With" work the same way in every toolkit. Dolphin is the one file manager whose selection can be read directly: `whirl` runs its Copy action over D-Bus and puts the previous clipboard back (the copy may still appear in Plasma's clipboard history).
+- **Files:** every file manager copies its selection on `Ctrl+C`, as `text/uri-list` or `x-special/gnome-copied-files`. `whirl` presses `Ctrl+C` in the file manager, reads the files and puts the previous clipboard back (the copy may still appear in a clipboard history). It presses the keys with XTEST on X11, with KWin's `org_kde_kwin_fake_input` on KDE Plasma, and with `zwp_virtual_keyboard_v1` on Sway, Hyprland and other wlroots-based compositors (`whirl/wlkeys.py` speaks these Wayland protocols directly), and reads the clipboard with `wl-paste` on Wayland and with Qt on X11. On GNOME, the Shell extension presses the keys and reads the clipboard itself. Dolphin gets its Copy action over D-Bus instead of keys. Drag and drop and "Open With" work the same way in every toolkit.
 - **Keys:** on KDE Plasma, a **KWin script** (`whirl/kwin/whirl.js`) registers lone Shift, Ctrl and Alt with `kglobalaccel`; when one is tapped over a file manager, KWin sends the key, the window and the cursor position over D-Bus. On X11, `whirl/x11keys.py` watches the keyboard with the RECORD extension and presses `Ctrl+C` in the file manager with XTEST. On Sway and Hyprland, the compositor's own release bindings (`bindsym --release Shift_L`, `hl.bind("Shift_L", …, { release = true })`) fire only on a lone tap and call `whirl` over D-Bus with `gdbus`; `whirl` then asks `swaymsg` or `hyprctl` which window is in front. On GNOME, a Shell extension (`whirl/gnome/`) uses Mutter's lone-key detection for "locate pointer", which allows one key. Elsewhere, the desktop's own shortcut runs `whirl --wheel`, which reaches the running instance over the D-Bus session bus.
 - **Drawing:** the wheel is a transparent full-screen window on the screen that holds the cursor.
 
-On the Plasma desktop, the keys work too: copy desktop icons with `Ctrl+C` first, or drag an icon and tap the key, or drop it onto the empty wheel; the desktop's selection itself cannot be read. On KDE Plasma Wayland, these were tested: the lone keys with Dolphin, `whirl --wheel` with copied files, the drop prompt and "Open With". On XFCE (X11), the key listener was tested, and the copy-and-restore step with a simulated file manager; a full tap in Thunar was not. Sway 1.12 and Hyprland 0.57 were tested in a nested session with Dolphin: the lone keys (Ctrl only on Hyprland), Shift+A and Ctrl+C not opening a wheel, and dragging a file onto the wheel; on Sway, Shift+click also opens a wheel, and the wheel opens in the middle of the screen because Sway does not report the cursor position. Hyprland's older `hyprland.conf` lines, the GNOME extension, Cinnamon, and the Debian, Fedora and openSUSE package names have not been tested yet.
+On the Plasma desktop, the keys work too: `whirl` presses `Ctrl+C` there as well (not tested yet), or drag an icon and tap the key, or drop it onto the empty wheel.
+
+Tested so far:
+
+- **KDE Plasma 6 (Wayland):** the lone keys with Dolphin, `whirl --wheel` with copied files, the drop prompt and "Open With" in a real session; in a nested KWin 6.8 with Nemo, a lone Shift made Nemo copy through `org_kde_kwin_fake_input`, the wheel opened with both selected files and the clipboard got its old content back.
+- **Sway 1.12** (headless, Nemo): lone Shift, Ctrl and Alt typed through a virtual keyboard opened the three wheels with the selection, and the clipboard was put back. Earlier, by hand with Dolphin: Shift+A and Ctrl+C do not open a wheel, and dragging a file onto the wheel works; Shift+click does open a wheel, and the wheel opens in the middle of the screen because Sway does not report the cursor position.
+- **Hyprland 0.57** (nested, Nemo): the automatic copy, with the tap sent over D-Bus, because Hyprland runs no bindings for virtual keyboards; the lone keys themselves were tested by hand with Dolphin.
+- **XFCE** (xfwm4 and Thunar on X11): a lone Shift opened the wheel with Thunar's selection.
+- **GNOME Shell 51** (headless, in a container): the extension loads, a lone Shift reaches it over Nautilus and it calls `whirl`; the copy itself could not be checked there, because the test's injected keys did not reach Nautilus.
+- **`./install.sh`** in Debian 13, Fedora 45 and openSUSE Tumbleweed containers: it installed PySide6 and every tool, and `whirl` imports.
+
+Not tested yet: Cinnamon and MATE, Thunar on Wayland, Hyprland's older `hyprland.conf` lines, and Ubuntu 24.04, which has no PySide6 package.
 
 ## Contributing
 

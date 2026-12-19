@@ -69,10 +69,26 @@ if [ "${1:-}" = "--uninstall" ]; then
     exit 0
 fi
 
+# Installs Arch-named packages with the distribution's own names and package manager,
+# which asks for the password. Without a terminal to ask in, prints the command instead.
+install_packages() {
+    cmd=$(python3 "$SRC/whirl/distro.py" "$@")
+    case "$cmd" in
+        sudo\ *) if [ -t 0 ]; then
+                     echo "Eksik paketler kuruluyor: ${cmd#sudo }"
+                     $cmd && return 0
+                 fi ;;
+    esac
+    echo "Kurulamadı. Kendiniz kurun: $cmd"
+    return 1
+}
+
 if ! python3 -c "import PySide6.QtWidgets, PySide6.QtDBus" 2>/dev/null; then
-    echo "PySide6 bulunamadı. Dağıtımınızın paketini kurun (Arch: pyside6, Fedora/openSUSE: python3-pyside6)"
-    echo "ya da: pip install --user PySide6-Essentials"
-    exit 1
+    install_packages pyside6 || true
+    if ! python3 -c "import PySide6.QtWidgets, PySide6.QtDBus" 2>/dev/null; then
+        echo "PySide6 bulunamadı; dağıtımınızda paketi yoksa: pip install --user PySide6-Essentials"
+        exit 1
+    fi
 fi
 
 # Everything else is optional: a missing tool only greys out its slices.
@@ -84,20 +100,20 @@ command -v rsvg-convert >/dev/null || missing="$missing librsvg"
 command -v gs >/dev/null || missing="$missing ghostscript"
 command -v bsdtar >/dev/null || missing="$missing libarchive"
 command -v notify-send >/dev/null || missing="$missing libnotify"
+command -v gdbus >/dev/null || missing="$missing glib2"
 if [ -n "${WAYLAND_DISPLAY:-}" ]; then
     command -v wl-paste >/dev/null || missing="$missing wl-clipboard"
 else
     python3 -c "import Xlib" 2>/dev/null || missing="$missing python-xlib"
 fi
 if [ -n "$missing" ]; then
-    echo "Önerilen araçlar eksik (bunlar olmadan ilgili dilimler gri görünür):"
-    echo "  $(python3 "$SRC/whirl/distro.py" $missing)"
+    install_packages $missing || echo "  (bunlar olmadan ilgili dilimler gri görünür)"
 fi
 
 mkdir -p "$APP" "$BIN" "$DATA/applications" "$CONF/autostart" "$DATA/icons/hicolor/scalable/apps"
 rm -rf "$APP/whirl"
 cp -r "$SRC/whirl" "$APP/"
-find "$APP" -name __pycache__ -type d -exec rm -rf {} +
+rm -rf "$APP"/whirl/__pycache__ "$APP"/whirl/*/__pycache__
 printf '#!/bin/sh\nPYTHONPATH="%s" exec python3 -m whirl "$@"\n' "$APP" > "$BIN/whirl"
 chmod +x "$BIN/whirl"
 cp "$SRC/whirl/whirl.svg" "$DATA/icons/hicolor/scalable/apps/whirl.svg"

@@ -15,7 +15,7 @@ from PySide6.QtDBus import QDBusConnection, QDBusMessage
 from PySide6.QtGui import QActionGroup, QCursor, QGuiApplication, QIcon
 from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMenu, QSystemTrayIcon
 
-from whirl import __version__, compositor, convert, distro, fileops, kwin, notify, selection, x11keys
+from whirl import __version__, compositor, convert, distro, fileops, kwin, notify, selection, wlkeys, x11keys
 from whirl.tools import TOOLS, terminal
 
 ICON = Path(__file__).with_name("whirl.svg")
@@ -38,7 +38,7 @@ def qt_clipboard_files() -> list[Path]:
 class Bridge(QObject):
     """Carries results from worker threads to the GUI thread."""
 
-    selected = Signal(list, int, int, str, str, bool)  # files, x, y, screen, mode, from Dolphin
+    selected = Signal(list, int, int, str, str, bool)  # files, x, y, screen, mode, read from the file manager
     failed = Signal(str)
     action = Signal(str, list)  # notification action, ok results
     tap = Signal(object)  # x11keys.Tap
@@ -77,6 +77,7 @@ class Whirl(QObject):
         self.bridge.action.connect(self.on_action)
         service.wheel.connect(self.on_wheel)
         service.open_files.connect(lambda files: self.overlay.show_wheel([Path(f) for f in files]))
+        service.files.connect(self.on_files)
 
         self.shift_ready = (self.kde and kwin.load_script()) or compositor.hooked()
         self.x11 = None
@@ -150,15 +151,23 @@ class Whirl(QObject):
             x, y, screen = (win.x, win.y, "") if win.x is not None else (-1, -1, "")
         if self._reading:
             return
+        # A desktop shortcut ("cli") may come from any window: only the files already
+        # copied are used. Otherwise the window is a file manager, made to copy its selection.
+        direct = window_class != "cli"
+        if direct and QGuiApplication.platformName() == "xcb" and x11keys.available():
+            return self._x11_copy(mode)
         self._reading = True
         dolphin = "dolphin" in window_class.lower()
 
         def read():
             try:
-                # Dolphin's selection can be read directly; any other file manager, or
-                # a desktop shortcut ("cli"), uses the files copied to the clipboard.
-                files = selection.dolphin_selection(pid) if dolphin else selection.clipboard_files()
-                self.bridge.selected.emit(files, x, y, screen, mode, dolphin)
+                if dolphin:
+                    files = selection.dolphin_selection(pid)
+                elif direct:
+                    files = selection.copied_files(wlkeys.copy)
+                else:
+                    files = selection.clipboard_files()
+                self.bridge.selected.emit(files, x, y, screen, mode, direct)
             except selection.SelectionError as exc:
                 self.bridge.failed.emit(str(exc))
             except (OSError, subprocess.SubprocessError) as exc:
@@ -168,6 +177,11 @@ class Whirl(QObject):
 
         threading.Thread(target=read, daemon=True).start()
 
+    def on_files(self, mode: str, files: list, x: int, y: int) -> None:
+        if self.overlay.isVisible():
+            return self.on_wheel(mode, "whirl", 0, x, y, "")
+        self._selected([p for f in files if (p := Path(f)).exists()], x, y, "", mode, True)
+
     def on_x11_tap(self, tap) -> None:
         if self.overlay.isVisible():
             return self.on_wheel(tap.mode, tap.window_class, 0, -1, -1, "")
@@ -175,8 +189,13 @@ class Whirl(QObject):
             return
         if tap.dragging:  # Ctrl+C now would change the drop; wait for the drag instead
             return self.overlay.show_wheel([], *self._cursor(), tap.mode)
+        self._x11_copy(tap.mode)
+
+    def _x11_copy(self, mode: str) -> None:
         # The selection of an X11 file manager cannot be read, but it copies on Ctrl+C:
         # copy, read the files, then give the clipboard back what it held.
+        if self._reading:
+            return
         self._reading = True
         clip = QGuiApplication.clipboard()
         old = clip.mimeData()
@@ -200,27 +219,27 @@ class Whirl(QObject):
                     back.setData(f, data)
                 clip.setMimeData(back)
             self._reading = False
-            self.overlay.show_wheel(files, *self._cursor(), tap.mode, prompt=True)
+            self.overlay.show_wheel(files, *self._cursor(), mode, prompt=True)
 
         clip.dataChanged.connect(on_change)
         timer.timeout.connect(finish)
         timer.start(800)  # nothing selected: no copy happens
-        self.x11.copy()
+        x11keys.copy()
 
     def _cursor(self) -> tuple:
         pos = QCursor.pos()
         scr = QGuiApplication.screenAt(pos) or QGuiApplication.primaryScreen()
         return pos.x() - scr.geometry().x(), pos.y() - scr.geometry().y(), scr.name()
 
-    def _selected(self, files: list, x: int, y: int, screen: str, mode: str, dolphin: bool) -> None:
+    def _selected(self, files: list, x: int, y: int, screen: str, mode: str, direct: bool) -> None:
         if x < 0:  # no position from the compositor: X11 knows the cursor, Wayland does not
             x, y, screen = self._cursor() if QGuiApplication.platformName() == "xcb" else (None, None, "")
         elif not screen and (scr := QGuiApplication.screenAt(QPoint(x, y))):  # global (GNOME, Hyprland)
             x, y, screen = x - scr.geometry().x(), y - scr.geometry().y(), scr.name()
-        # Nothing selected in Dolphin may mean a drag in progress: wait invisibly for a
-        # moment. Elsewhere show an empty wheel that files can be dragged onto.
-        self.overlay.show_wheel(files, x, y, screen, mode, prompt=not dolphin)
-        if not files and not dolphin:
+        # Nothing selected in the file manager may mean a drag in progress: wait invisibly
+        # for a moment. Elsewhere show an empty wheel that files can be dragged onto.
+        self.overlay.show_wheel(files, x, y, screen, mode, prompt=not direct)
+        if not files and not direct:
             # X11, Wayland without wl-paste, or a compositor that refuses it (GNOME): a
             # focused window may read the clipboard, so look again once the wheel has focus.
             QTimer.singleShot(300, self._late_clipboard)

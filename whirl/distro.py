@@ -7,10 +7,16 @@ own names so the hint shown to the user can be pasted as it is.
 from __future__ import annotations
 
 import shutil
+import sys
 from pathlib import Path
 
-# Arch name -> {family: name}. A family not listed uses the Arch name.
+# Arch name -> {family: names}. A family not listed uses the Arch name. openSUSE names
+# Python modules after the interpreter's version: {py} becomes python313 and so on.
 _NAMES = {
+    "pyside6": {"debian": "python3-pyside6.qtwidgets python3-pyside6.qtdbus", "fedora": "python3-pyside6",
+                "suse": "{py}-pyside6"},
+    "ffmpeg": {"fedora": "ffmpeg-free"},
+    "glib2": {"debian": "libglib2.0-bin", "suse": "glib2-tools"},
     "imagemagick": {"fedora": "ImageMagick", "suse": "ImageMagick"},
     "librsvg": {"debian": "librsvg2-bin", "fedora": "librsvg2-tools", "suse": "rsvg-convert"},
     "poppler": {"debian": "poppler-utils", "fedora": "poppler-utils", "suse": "poppler-tools"},
@@ -19,7 +25,7 @@ _NAMES = {
     "libarchive": {"debian": "libarchive-tools", "fedora": "bsdtar", "suse": "bsdtar"},
     "kdeconnect": {"fedora": "kde-connect", "suse": "kdeconnect-kde"},
     "libnotify": {"debian": "libnotify-bin", "suse": "libnotify-tools"},
-    "python-xlib": {"debian": "python3-xlib", "fedora": "python3-xlib", "suse": "python3-python-xlib"},
+    "python-xlib": {"debian": "python3-xlib", "fedora": "python3-xlib", "suse": "{py}-python-xlib"},
 }
 _INSTALL = {"arch": "sudo pacman -S --needed", "debian": "sudo apt install", "fedora": "sudo dnf install",
             "suse": "sudo zypper install"}
@@ -52,7 +58,8 @@ def family(os_release: str | None = None) -> str:
 def packages(arch_names: str, fam: str | None = None) -> str:
     """'libreoffice-fresh, pandoc-cli' -> 'libreoffice pandoc' on Debian."""
     fam = family() if fam is None else fam
-    return " ".join(_NAMES.get(n, {}).get(fam, n) for n in arch_names.replace(",", " ").split())
+    py = f"python{sys.version_info.major}{sys.version_info.minor}"
+    return " ".join(_NAMES.get(n, {}).get(fam, n) for n in arch_names.replace(",", " ").split()).replace("{py}", py)
 
 
 def install_hint(arch_names: str, fam: str | None = None) -> str:

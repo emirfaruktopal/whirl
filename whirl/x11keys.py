@@ -125,11 +125,15 @@ class Listener(threading.Thread):
         # Not query_pointer(): X can report a button as held long after its release.
         return Tap(mode, cls, desktop, self.tracker.dragging)
 
-    def copy(self) -> None:
-        """Ctrl+C into the focused window, as if typed."""
-        from Xlib.ext import xtest
-        d = self.local
+
+def copy() -> None:
+    """Ctrl+C into the focused window, as if typed."""
+    from Xlib.ext import xtest
+    d = display.Display()
+    try:
         ctrl, c = d.keysym_to_keycode(XK.string_to_keysym("Control_L")), d.keysym_to_keycode(XK.string_to_keysym("c"))
         for kind, code in ((X.KeyPress, ctrl), (X.KeyPress, c), (X.KeyRelease, c), (X.KeyRelease, ctrl)):
             xtest.fake_input(d, kind, code)
         d.sync()
+    finally:
+        d.close()

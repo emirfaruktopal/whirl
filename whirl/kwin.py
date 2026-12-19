@@ -47,6 +47,7 @@ class Service(QObject):
 
     wheel = Signal(str, str, int, int, int, str)  # mode, window class, pid, x, y on screen, screen name
     open_files = Signal(list)
+    files = Signal(str, list, int, int)  # mode, selected files, x, y in global coordinates
 
     def register(self) -> bool:
         bus = QDBusConnection.sessionBus()
@@ -62,3 +63,8 @@ class Service(QObject):
     @Slot("QStringList")
     def Open(self, files):  # noqa: N802
         self.open_files.emit(list(files))
+
+    @Slot(str, "QStringList", int, int)
+    def Files(self, mode, files, x, y):  # noqa: N802 (GNOME: the extension reads the selection)
+        if mode in ("convert", "tools", "actions"):
+            self.files.emit(mode, list(files), x, y)

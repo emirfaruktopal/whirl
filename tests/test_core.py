@@ -62,6 +62,9 @@ def test_distro_names_and_hints():
     assert distro.packages("libreoffice-fresh, pandoc-cli", "debian") == "libreoffice pandoc"
     assert distro.install_hint("poppler", "suse") == "sudo zypper install poppler-tools"
     assert distro.install_hint("ffmpeg", "arch") == "sudo pacman -S --needed ffmpeg"
+    assert distro.packages("pyside6", "debian") == "python3-pyside6.qtwidgets python3-pyside6.qtdbus"
+    assert distro.packages("pyside6 python-xlib", "suse").startswith("python3")
+    assert "{py}" not in distro.packages("pyside6 python-xlib", "suse")
 
 
 def test_terminal_prefers_TERMINAL(monkeypatch, tmp_path):
@@ -136,3 +139,47 @@ def test_compositor_active_window(monkeypatch, tmp_path):
     (tmp_path / "hypr").mkdir()
     (tmp_path / "hypr" / "hyprland.lua").write_text(f'pcall(dofile, "{tmp_path}/hypr/whirl.lua")\n')
     assert compositor.hooked()
+
+
+def test_wayland_ctrl_c_through_fake_input(monkeypatch, tmp_path):
+    """wlkeys speaks the Wayland wire protocol; a fake KWin checks what it sends."""
+    import socket
+    import struct
+    import threading
+
+    from whirl import wlkeys
+
+    path = tmp_path / "wayland-test"
+    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    server.bind(str(path))
+    server.listen(1)
+    requests = []
+
+    def serve():
+        conn, _ = server.accept()
+        data = b""
+        while True:
+            chunk = conn.recv(4096)
+            if not chunk:
+                return
+            data += chunk
+            while len(data) >= 8 and len(data) >= struct.unpack_from("=I", data, 4)[0] >> 16:
+                obj, size_op = struct.unpack_from("=II", data)
+                body, data = data[8:size_op >> 16], data[size_op >> 16:]
+                requests.append((obj, size_op & 0xFFFF, body))
+                if (obj, size_op & 0xFFFF) == (1, 0):  # wl_display.sync: announce, then done
+                    callback = struct.unpack_from("=I", body)[0]
+                    if callback == 3:
+                        name = wlkeys._string("org_kde_kwin_fake_input")
+                        event = struct.pack("=I", 7) + name + struct.pack("=I", 6)
+                        conn.sendall(struct.pack("=II", 2, (8 + len(event)) << 16) + event)
+                    conn.sendall(struct.pack("=III", callback, 12 << 16, 0))
+
+    threading.Thread(target=serve, daemon=True).start()
+    monkeypatch.setenv("WAYLAND_DISPLAY", str(path))
+    assert wlkeys.copy() is True
+    bind = next(r for r in requests if r[:2] == (2, 0))
+    assert struct.unpack_from("=I", bind[2])[0] == 7 and b"org_kde_kwin_fake_input" in bind[2]
+    fake = struct.unpack_from("=I", bind[2], len(bind[2]) - 4)[0]
+    keys = [struct.unpack("=II", body) for obj, op, body in requests if obj == fake and op == 12]
+    assert keys == [(wlkeys.CONTROL_L, 1), (wlkeys.C, 1), (wlkeys.C, 0), (wlkeys.CONTROL_L, 0)]
