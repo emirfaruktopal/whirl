@@ -43,7 +43,11 @@ On Fedora and openSUSE, the distribution's own FFmpeg lacks the H.264 encoder us
 
 ### From a package
 
-Each [release](https://github.com/emirfaruktopal/whirl/releases) has packages that pull in the tools above:
+Each [release](https://github.com/emirfaruktopal/whirl/releases) has packages that pull in the tools above. The commands below do not download anything:
+
+1. Download the file for your distribution from the [latest release](https://github.com/emirfaruktopal/whirl/releases/latest) (under Assets).
+2. Open a terminal in the folder it was saved to, usually `~/Downloads`.
+3. Run the line for your distribution; the leading `./` makes it install that file:
 
 ```sh
 sudo apt install ./whirl_*_all.deb                                     # Debian 13, Ubuntu 25.04 and later
