@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import errno
 import os
 import secrets
 import shutil
@@ -40,6 +41,32 @@ class Result:
     stamp: tuple[int, int] | None = None  # (size, mtime_ns) of the output when created
 
 
+def _publish_file(src: Path, dst: Path) -> None:
+    try:
+        os.link(src, dst)
+        return
+    except OSError as exc:
+        if exc.errno not in (errno.EPERM, errno.EOPNOTSUPP, errno.ENOSYS, errno.EXDEV, errno.EINVAL):
+            raise
+    fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
+    try:
+        wf = os.fdopen(fd, "wb")
+    except BaseException:
+        os.close(fd)
+        dst.unlink(missing_ok=True)
+        raise
+    try:
+        with wf, open(src, "rb") as rf:
+            shutil.copyfileobj(rf, wf)
+    except BaseException:
+        dst.unlink(missing_ok=True)
+        raise
+    try:
+        shutil.copystat(src, dst)
+    except OSError:
+        pass
+
+
 def _publish(tmp: Path, folder: Path, stem: str, ext: str) -> Path:
     for n in range(10000):
         name = stem if n == 0 else f"{stem} ({n})"
@@ -47,10 +74,14 @@ def _publish(tmp: Path, folder: Path, stem: str, ext: str) -> Path:
         try:
             if tmp.is_dir():
                 dst.mkdir()  # exclusive: never reuses an existing folder
-                for f in sorted(tmp.iterdir()):
-                    os.link(f, dst / f.name)
+                try:
+                    for f in sorted(tmp.iterdir()):
+                        _publish_file(f, dst / f.name)
+                except BaseException:
+                    shutil.rmtree(dst, ignore_errors=True)
+                    raise
             else:
-                os.link(tmp, dst)
+                _publish_file(tmp, dst)
             return dst
         except FileExistsError:
             continue

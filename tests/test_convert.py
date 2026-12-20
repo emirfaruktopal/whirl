@@ -1,5 +1,7 @@
+import errno
 import hashlib
 import os
+import shutil
 import threading
 import time
 
@@ -81,3 +83,59 @@ def test_undo_guard(png):
     time.sleep(0.01)
     r.output.write_bytes(b"degisti")
     assert not convert.can_undo(r)
+
+
+@pytest.mark.parametrize("err", [errno.EPERM, errno.EOPNOTSUPP])
+def test_publish_falls_back_when_hardlink_unsupported(tmp_path, monkeypatch, err):
+    src = tmp_path / ".tmp.part"
+    src.write_bytes(b"payload-bytes")
+    taken = tmp_path / "out.txt"
+    taken.write_bytes(b"existing")
+
+    def fail_link(a, b):
+        raise OSError(err, os.strerror(err))
+
+    monkeypatch.setattr(os, "link", fail_link)
+    out = convert._publish(src, tmp_path, "out", "txt")
+    assert out.name == "out (1).txt"
+    assert out.read_bytes() == b"payload-bytes"
+    assert taken.read_bytes() == b"existing"
+
+
+def test_publish_cleans_partial_file_on_copy_error(tmp_path, monkeypatch):
+    src = tmp_path / ".tmp.part"
+    src.write_bytes(b"payload-bytes")
+
+    def fail_link(a, b):
+        raise OSError(errno.EPERM, os.strerror(errno.EPERM))
+
+    def fail_copy(rf, wf):
+        wf.write(b"partial")
+        raise OSError(errno.ENOSPC, "no space")
+
+    monkeypatch.setattr(os, "link", fail_link)
+    monkeypatch.setattr(shutil, "copyfileobj", fail_copy)
+    with pytest.raises(OSError):
+        convert._publish(src, tmp_path, "out", "txt")
+    assert not (tmp_path / "out.txt").exists()
+
+
+def test_publish_dir_cleans_up_on_mid_publish_failure(tmp_path, monkeypatch):
+    src_dir = tmp_path / ".pages.part"
+    src_dir.mkdir()
+    (src_dir / "01.jpg").write_bytes(b"one")
+    (src_dir / "02.jpg").write_bytes(b"two")
+    real_link = os.link
+    calls = 0
+
+    def fail_second(a, b):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise OSError(errno.ENOSPC, "no space")
+        return real_link(a, b)
+
+    monkeypatch.setattr(os, "link", fail_second)
+    with pytest.raises(OSError):
+        convert._publish(src_dir, tmp_path, "rapor JPG", "")
+    assert not (tmp_path / "rapor JPG").exists()
