@@ -72,3 +72,28 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "Whirl ${GITHUB_REF_NAME#v}" --generate-notes
+
+  # Hands the release to the Open Build Service, which builds and signs the Arch repository
+  # at download.opensuse.org. Needs the OBS_USER and OBS_PASSWORD repository secrets.
+  obs:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update the OBS package
+        env:
+          OBS_USER: ${{ secrets.OBS_USER }}
+          OBS_PASSWORD: ${{ secrets.OBS_PASSWORD }}
+        run: |
+          test -n "$OBS_USER" && test -n "$OBS_PASSWORD" || { echo "OBS_USER and OBS_PASSWORD secrets are not set"; exit 1; }
+          pipx install osc
+          packaging/build.sh obs obs-out
+          mkdir -p ~/.config/osc
+          (umask 077; printf '[general]\napiurl=https://api.opensuse.org\n[https://api.opensuse.org]\nuser=%s\npass=%s\ncredentials_mgr_class=osc.credentials.PlaintextConfigFileCredentialsManager\n' \
+            "$OBS_USER" "$OBS_PASSWORD" > ~/.config/osc/oscrc)
+          osc checkout --output-dir obs-co home:emirfaruktopal whirl
+          rm -f obs-co/whirl-*.tar.gz
+          cp obs-out/* obs-co/
+          cd obs-co
+          osc addremove
+          osc commit -m "Whirl ${GITHUB_REF_NAME#v}"
