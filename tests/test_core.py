@@ -294,3 +294,19 @@ def test_user_setup_adds_and_removes_only_its_own_lines(tmp_path, monkeypatch):
     usersetup.remove()
     assert sway.read_text() == "bindsym Mod4+Return exec foot\n" and hypr.read_text() == "hl.exec_cmd('waybar')\n"
     assert not (tmp_path / "sway" / "whirl.conf").exists() and not (tmp_path / "hypr" / "whirl.lua").exists()
+
+
+def test_package_extension_replaces_a_user_copy(tmp_path, monkeypatch):
+    from whirl import usersetup
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    monkeypatch.setattr(usersetup.shutil, "which", lambda name: "/usr/bin/gnome-shell" if name == "gnome-shell" else None)
+    monkeypatch.setattr(usersetup, "_gsettings", lambda *a: None)
+    monkeypatch.setattr(usersetup.subprocess, "run", lambda *a, **k: None)
+    monkeypatch.setattr(usersetup, "SYSTEM_EXTENSIONS", tmp_path / "system")
+    user = tmp_path / "data" / "gnome-shell" / "extensions" / usersetup.UUID
+    usersetup.add()  # install.sh, no package: a copy for the user
+    assert (user / "extension.js").is_file()
+    (tmp_path / "system" / usersetup.UUID).mkdir(parents=True)
+    usersetup.add()  # the package's first start: GNOME would load the old user copy over it
+    assert not user.exists()

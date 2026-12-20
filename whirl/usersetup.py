@@ -159,8 +159,9 @@ def add() -> list[str]:
         done.append(_("%s: shortcuts added") % "COSMIC")
     if shutil.which("gnome-shell"):
         # A package ships the extension system-wide; install.sh copies it for the user.
+        # GNOME prefers the user's copy, so one left by an earlier install.sh would hide the package's.
+        shutil.rmtree(p["extension"], ignore_errors=True)
         if not (SYSTEM_EXTENSIONS / UUID).is_dir():
-            shutil.rmtree(p["extension"], ignore_errors=True)
             p["extension"].mkdir(parents=True)
             for name in ("metadata.json", "extension.js"):
                 shutil.copyfile(GNOME_SOURCE / name, p["extension"] / name)
