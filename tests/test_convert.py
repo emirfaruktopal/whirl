@@ -81,3 +81,11 @@ def test_undo_guard(png):
     time.sleep(0.01)
     r.output.write_bytes(b"degisti")
     assert not convert.can_undo(r)
+
+
+def test_mixed_type_tool_reports_offending_format(png, tmp_path):
+    txt = tmp_path / "not.txt"
+    txt.write_text("merhaba")
+    r = convert.convert([png, txt], "tool:topdf")
+    assert r.status == "failed"
+    assert "TXT" in r.message and "PNG" not in r.message

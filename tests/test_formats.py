@@ -164,6 +164,15 @@ def test_pdf_tools(pdf):
     assert formats.sniff(ok(convert.convert(pdf, "tool:pdf-compress"))) == "pdf"
 
 
+def test_pdf_split_percent_in_name(pdf):
+    src = pdf.rename(pdf.parent / "50% rapor.pdf")
+    split = ok(convert.convert(src, "tool:pdf-split"))
+    pages = sorted(split.iterdir())
+    assert split.is_dir() and split.name == "50% rapor (pages)"
+    assert [p.name for p in pages] == ["50% rapor-1.pdf", "50% rapor-2.pdf"]
+    assert all(formats.sniff(p) == "pdf" for p in pages)
+
+
 @pytest.mark.parametrize("tool,fmt", [("tool:mute", "mp4"), ("tool:frame", "png"), ("tool:video-rotate", "mp4"),
                                       ("tool:video-compress", "mp4")])
 def test_video_tools(video, tool, fmt):
