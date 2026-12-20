@@ -139,5 +139,6 @@
  "Restart Whirl to use the new language.": "重新啟動 Whirl 以使用新語言。",
  "Whirl is set up": "Whirl 已設定完成",
  "remove the shortcuts and desktop settings Whirl added; run it before removing the package": "移除 Whirl 新增的快速鍵和桌面設定；請在移除套件之前執行",
- "Needs {packages}": "需要 {packages}"
+ "Needs {packages}": "需要 {packages}",
+ "'{tool}' is needed ({package} package)": "需要「{tool}」（{package} 套件）"
 }
