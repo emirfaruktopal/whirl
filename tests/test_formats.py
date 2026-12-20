@@ -1,5 +1,9 @@
 """New formats, folder outputs, tools and copy/move, with the real tools."""
 
+import errno
+import gzip
+import io
+import os
 import shutil
 import tarfile
 import zipfile
@@ -211,6 +215,64 @@ def test_copy_and_move_never_overwrite(tmp_path):
     assert (b / "x.txt").read_text() == "eski"
 
 
+def test_copy_and_move_hardlinkless_and_copystat_denied(tmp_path, monkeypatch):
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir(), b.mkdir()
+    f = a / "note.txt"
+    f.write_bytes(b"hello")
+
+    def fail_link(src, dst):
+        raise OSError(errno.EPERM, os.strerror(errno.EPERM))
+
+    def fail_copystat(src, dst, *, follow_symlinks=True):
+        raise PermissionError("copystat denied")
+
+    monkeypatch.setattr(os, "link", fail_link)
+    monkeypatch.setattr(shutil, "copystat", fail_copystat)
+
+    copied = fileops.copy_to(f, b)
+    assert copied.name == "note.txt" and copied.read_bytes() == b"hello"
+    moved = fileops.move_to(f, b)
+    assert moved.name == "note (1).txt" and moved.read_bytes() == b"hello" and not f.exists()
+
+
+def test_move_aborts_if_source_changes_during_fallback_copy(tmp_path, monkeypatch):
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir(), b.mkdir()
+    f = a / "growing.txt"
+    f.write_bytes(b"abc")
+
+    def fail_link(src, dst):
+        raise OSError(errno.EXDEV, os.strerror(errno.EXDEV))
+
+    def growing_copy(src, folder):
+        dst = folder / src.name
+        dst.write_bytes(src.read_bytes())
+        src.write_bytes(b"abcdef")
+        return dst
+
+    monkeypatch.setattr(os, "link", fail_link)
+    monkeypatch.setattr(fileops, "copy_to", growing_copy)
+
+    with pytest.raises(OSError, match="incompletely"):
+        fileops.move_to(f, b)
+    assert f.exists() and f.read_bytes() == b"abcdef"
+    assert not (b / "growing.txt").exists()
+
+
+def test_copy_and_move_compound_tar_gz_collision_name(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir(), b.mkdir()
+    f = a / "backup.tar.gz"
+    f.write_bytes(b"new-archive")
+    (b / "backup.tar.gz").write_bytes(b"old-archive")
+    copied = fileops.copy_to(f, b)
+    assert copied.name == "backup (1).tar.gz"
+    moved = fileops.move_to(f, b)
+    assert moved.name == "backup (2).tar.gz" and not f.exists()
+    assert (b / "backup.tar.gz").read_bytes() == b"old-archive"
+
+
 def test_gif_to_webm(tmp_path):
     gif = tmp_path / "anim.gif"
     import subprocess
@@ -231,3 +293,45 @@ def test_rtf_to_epub_and_docx(tmp_path):
     assert any("Merhaba RTF" in zipfile.ZipFile(epub).read(n).decode(errors="replace")
                for n in zipfile.ZipFile(epub).namelist() if n.endswith("html"))
     assert formats.sniff(ok(convert.convert(rtf, "docx"))) == "docx"
+
+
+def _make_tar_gz(path, fmt):
+    data = b"merhaba"
+    with tarfile.open(path, "w:gz", format=fmt) as tf:
+        info = tarfile.TarInfo("ic/a.txt")
+        info.size = len(data)
+        tf.addfile(info, io.BytesIO(data))
+    return path
+
+
+def test_plain_gzip_is_not_tar_gz(tmp_path):
+    plain = tmp_path / "hello.txt.gz"
+    plain.write_bytes(gzip.compress(b"hello\n"))
+    assert formats.sniff(plain) is None
+    assert formats.detect(plain) is None
+    assert formats.verify(plain, "gz") is False
+    assert formats.by_extension("hello.txt.gz") is None
+
+
+@pytest.mark.parametrize("tar_fmt", [tarfile.USTAR_FORMAT, tarfile.GNU_FORMAT, tarfile.PAX_FORMAT])
+@pytest.mark.parametrize("suffix", [".tar.gz", ".tgz", ".bin"])
+def test_valid_tar_gz_detected(tmp_path, tar_fmt, suffix):
+    archive = _make_tar_gz(tmp_path / f"paket{suffix}", tar_fmt)
+    assert formats.sniff(archive) == "gz"
+    assert formats.detect(archive).id == "gz"
+    assert formats.verify(archive, "gz") is True
+
+
+def test_tar_gz_by_extension():
+    assert formats.by_extension("archive.tar.gz").id == "gz"
+    assert formats.by_extension("ARCHIVE.TAR.GZ").id == "gz"
+    assert formats.by_extension("archive.tgz").id == "gz"
+
+
+def test_corrupt_and_empty_gzip_not_tar_gz(tmp_path):
+    corrupt = tmp_path / "bad.gz"
+    corrupt.write_bytes(b"\x1f\x8b\x08\x00bad")
+    assert formats.sniff(corrupt) is None
+    zeros = tmp_path / "zeros.gz"
+    zeros.write_bytes(gzip.compress(b"\0" * 512))
+    assert formats.sniff(zeros) is None

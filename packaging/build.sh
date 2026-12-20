@@ -3,6 +3,8 @@
 #   packaging/build.sh deb OUTDIR    (on Debian or Ubuntu: dpkg-deb)
 #   packaging/build.sh rpm OUTDIR    (on Fedora or openSUSE: rpmbuild; the spec picks the names)
 #   packaging/build.sh arch OUTDIR   (on Arch, as a non-root user: makepkg)
+#   packaging/build.sh aur OUTDIR    (on Arch: PKGBUILD and .SRCINFO for the AUR, from the pushed tag)
+#   packaging/build.sh obs OUTDIR    (PKGBUILD and source archive for the Open Build Service, from the pushed tag)
 set -eu
 SRC=$(cd "$(dirname "$0")/.." && pwd)
 FORMAT=$1
@@ -37,8 +39,22 @@ arch)
     tarball "$WORK/whirl-$VERSION.tar.gz"
     (cd "$WORK" && PKGDEST="$OUT" makepkg --nodeps --force)
     ;;
+aur|obs)
+    url="https://github.com/emirfaruktopal/whirl/archive/v$VERSION.tar.gz"
+    curl -fsSL -o "$WORK/source.tar.gz" "$url"
+    sum=$(sha256sum "$WORK/source.tar.gz" | cut -d' ' -f1)
+    sed -e "s/@VERSION@/$VERSION/" -e "s/sha256sums=('SKIP')/sha256sums=('$sum')/" \
+        "$SRC/packaging/arch/PKGBUILD" > "$OUT/PKGBUILD"
+    if [ "$FORMAT" = aur ]; then
+        (cd "$OUT" && makepkg --printsrcinfo > .SRCINFO)
+    else
+        # OBS builds offline: the archive goes along and the PKGBUILD names it as a local file.
+        sed -i 's|^source=.*|source=("$pkgname-$pkgver.tar.gz")|' "$OUT/PKGBUILD"
+        cp "$WORK/source.tar.gz" "$OUT/whirl-$VERSION.tar.gz"
+    fi
+    ;;
 *)
-    echo "usage: $0 deb|rpm|arch OUTDIR" >&2
+    echo "usage: $0 deb|rpm|arch|aur|obs OUTDIR" >&2
     exit 2
     ;;
 esac
