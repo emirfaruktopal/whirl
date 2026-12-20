@@ -139,5 +139,6 @@
  "Restart Whirl to use the new language.": "Reinicie Whirl para usar el nuevo idioma.",
  "Whirl is set up": "Whirl está configurado",
  "remove the shortcuts and desktop settings Whirl added; run it before removing the package": "quita los atajos y ajustes del escritorio que añadió Whirl; ejecútelo antes de desinstalar el paquete",
- "Needs {packages}": "Requiere {packages}"
+ "Needs {packages}": "Requiere {packages}",
+ "'{tool}' is needed ({package} package)": "Se necesita «{tool}» (paquete {package})"
 }

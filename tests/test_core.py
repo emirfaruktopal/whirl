@@ -408,3 +408,20 @@ def test_wayland_focused_app_id_drops_deactivated_toplevel(monkeypatch, tmp_path
         assert wayland.focused_app_id() == ""
     finally:
         server.close()
+
+
+def test_selection_missing_tool_errors_are_localized(monkeypatch):
+    import pytest
+    from whirl import i18n, selection
+
+    monkeypatch.setattr(selection.shutil, "which", lambda name: None)
+    with pytest.raises(selection.SelectionError) as exc_gdbus:
+        selection.dolphin_selection(123)
+    assert str(exc_gdbus.value) == "'gdbus' is needed (glib2 package)"
+
+    with pytest.raises(selection.SelectionError) as exc_wl:
+        selection.copied_files(lambda: True)
+    assert str(exc_wl.value) == "'wl-paste' is needed (wl-clipboard package)"
+
+    _, tr = i18n.load(["tr"])
+    assert tr["'{tool}' is needed ({package} package)"].format(tool="gdbus", package="glib2") == "'gdbus' gerekli (glib2 paketi)"

@@ -139,5 +139,6 @@
  "Restart Whirl to use the new language.": "Start Whirl opnieuw om de nieuwe taal te gebruiken.",
  "Whirl is set up": "Whirl is ingesteld",
  "remove the shortcuts and desktop settings Whirl added; run it before removing the package": "verwijdert de sneltoetsen en bureaubladinstellingen die Whirl heeft toegevoegd; voer dit uit voordat u het pakket verwijdert",
- "Needs {packages}": "Vereist {packages}"
+ "Needs {packages}": "Vereist {packages}",
+ "'{tool}' is needed ({package} package)": "'{tool}' is nodig (pakket {package})"
 }

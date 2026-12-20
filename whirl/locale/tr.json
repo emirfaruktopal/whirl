@@ -139,5 +139,6 @@
  "Restart Whirl to use the new language.": "Yeni dil için Whirl'ü yeniden başlatın.",
  "Whirl is set up": "Whirl ayarlandı",
  "remove the shortcuts and desktop settings Whirl added; run it before removing the package": "Whirl'ün eklediği kısayolları ve masaüstü ayarlarını kaldırır; paketi kaldırmadan önce çalıştırın",
- "Needs {packages}": "{packages} gerekli"
+ "Needs {packages}": "{packages} gerekli",
+ "'{tool}' is needed ({package} package)": "'{tool}' gerekli ({package} paketi)"
 }

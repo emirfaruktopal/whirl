@@ -135,7 +135,7 @@ def active_dolphin_window(pid: int) -> tuple[str, str]:
 def dolphin_selection(pid: int) -> list[Path]:
     """Files selected in the active window of Dolphin process `pid`; [] when nothing is."""
     if not shutil.which("gdbus"):
-        raise SelectionError("'gdbus' gerekli (glib2 paketi)")
+        raise SelectionError(_("'{tool}' is needed ({package} package)").format(tool="gdbus", package="glib2"))
     service, path = active_dolphin_window(pid)
 
     def copy() -> None:
@@ -149,7 +149,7 @@ def copied_files(copy: Callable[[], object]) -> list[Path]:
     """Files the focused file manager puts on the clipboard when `copy` makes it copy."""
     for tool in ("wl-paste", "wl-copy"):
         if not shutil.which(tool):
-            raise SelectionError(f"'{tool}' gerekli (wl-clipboard paketi)")
+            raise SelectionError(_("'{tool}' is needed ({package} package)").format(tool=tool, package="wl-clipboard"))
     saved = save_clipboard()
     # KWin accepts a client's clipboard write only if its input serial is newer than the
     # last clipboard change (kwin src/wayland/seat.cpp, updateSelection). So the clipboard

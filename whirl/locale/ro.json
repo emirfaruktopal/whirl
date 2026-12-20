@@ -139,5 +139,6 @@
  "Restart Whirl to use the new language.": "Reporniți Whirl pentru a folosi noua limbă.",
  "Whirl is set up": "Whirl este configurat",
  "remove the shortcuts and desktop settings Whirl added; run it before removing the package": "elimină scurtăturile și setările desktopului adăugate de Whirl; rulați-l înainte de a elimina pachetul",
- "Needs {packages}": "Necesită {packages}"
+ "Needs {packages}": "Necesită {packages}",
+ "'{tool}' is needed ({package} package)": "Este necesar „{tool}” (pachetul {package})"
 }

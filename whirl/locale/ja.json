@@ -139,5 +139,6 @@
  "Restart Whirl to use the new language.": "新しい言語にするには Whirl を再起動してください。",
  "Whirl is set up": "Whirl の設定が完了しました",
  "remove the shortcuts and desktop settings Whirl added; run it before removing the package": "Whirl が追加したショートカットとデスクトップ設定を削除します。パッケージを削除する前に実行してください",
- "Needs {packages}": "{packages} が必要"
+ "Needs {packages}": "{packages} が必要",
+ "'{tool}' is needed ({package} package)": "「{tool}」が必要です（{package} パッケージ）"
 }
