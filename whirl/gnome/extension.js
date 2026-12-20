@@ -16,6 +16,9 @@ const FILE_MANAGERS = /dolphin|nautilus|thunar|nemo|caja|pcmanfm|krusader|double
 // Every file manager puts copied files on the clipboard in one of these forms.
 const FILE_TYPES = ['text/uri-list', 'x-special/gnome-copied-files', 'x-special/KDE-copied-files'];
 const COPY_TIMEOUT = 600; // ms; nothing selected: no copy happens
+const MODIFIERS = Clutter.ModifierType.SHIFT_MASK | Clutter.ModifierType.CONTROL_MASK | Clutter.ModifierType.MOD1_MASK;
+const WHEELS = {[Clutter.ModifierType.CONTROL_MASK]: 'tools', [Clutter.ModifierType.MOD1_MASK]: 'actions'};
+const POLL_MS = 20;
 
 export default class WhirlExtension extends Extension {
     enable() {
@@ -30,6 +33,17 @@ export default class WhirlExtension extends Extension {
         this._show = Main.locatePointer.show;
         Main.locatePointer.show = () => this._tap();
 
+        // While a drag is under way Mutter gives no keys to the wheel, nor key events to
+        // the Shell: watch the modifiers so a lone Ctrl or Alt still switches the wheel.
+        const dnd = global.backend.get_dnd();
+        this._dnd = [
+            dnd.connect('dnd-enter', () => {
+                this._mods = this._lone = 0;
+                this._poll ||= GLib.timeout_add(GLib.PRIORITY_DEFAULT, POLL_MS, () => this._watchModifiers());
+            }),
+            dnd.connect('dnd-leave', () => this._stopPoll()),
+        ];
+
         // A Wayland window has no class or title yet when it is created: wait until it is shown.
         this._created = global.display.connect('window-created', (_display, window) => {
             const shown = window.connect('shown', () => {
@@ -39,6 +53,11 @@ export default class WhirlExtension extends Extension {
                 // Titles carry the application name: "Whirl wheel — Whirl".
                 const title = window.get_title() ?? '';
                 if (title.startsWith('Whirl wheel')) {
+                    this._wheel = window;
+                    window.connect('unmanaged', () => {
+                        if (this._wheel === window)
+                            this._wheel = null;
+                    });
                     this._seeThrough(window);
                     // Focus stealing prevention would keep the keys on the file manager.
                     Main.activateWindow(window);
@@ -63,12 +82,34 @@ export default class WhirlExtension extends Extension {
         actor.opacity = Math.min(actor.opacity, 254);
     }
 
+    _watchModifiers() {
+        const [x, y, state] = global.get_pointer();
+        const mods = state & MODIFIERS;
+        if (mods !== this._mods) {
+            if (mods === 0 && this._lone && this._wheel)
+                this._files(WHEELS[this._lone], [], x, y);
+            // A tap: the key went down while no other was held, and comes up alone.
+            this._lone = this._mods === 0 && mods in WHEELS ? mods : 0;
+            this._mods = mods;
+        }
+        return GLib.SOURCE_CONTINUE;
+    }
+
+    _stopPoll() {
+        if (this._poll)
+            GLib.source_remove(this._poll);
+        this._poll = 0;
+    }
+
     disable() {
+        const dnd = global.backend.get_dnd();
+        this._dnd.forEach(id => dnd.disconnect(id));
+        this._stopPoll();
         global.display.disconnect(this._created);
         Main.locatePointer.show = this._show;
         this._interface.reset('locate-pointer');
         this._mutter.reset('locate-pointer-key');
-        this._interface = this._mutter = this._show = this._keyboard = null;
+        this._interface = this._mutter = this._show = this._keyboard = this._wheel = this._dnd = null;
     }
 
     _tap() {
@@ -77,12 +118,14 @@ export default class WhirlExtension extends Extension {
         if (!FILE_MANAGERS.test(cls) && window?.get_window_type() !== Meta.WindowType.DESKTOP)
             return;
         const [x, y] = global.get_pointer();
-        this._copySelection(files => {
-            // Global coordinates: Whirl finds the screen itself.
-            Gio.DBus.session.call('org.whirl.Whirl', '/Whirl', 'org.whirl.Whirl', 'Files',
-                new GLib.Variant('(sasii)', ['convert', files, x, y]),
-                null, Gio.DBusCallFlags.NONE, -1, null, null);
-        });
+        this._copySelection(files => this._files('convert', files, x, y));
+    }
+
+    // Global coordinates: Whirl finds the screen itself.
+    _files(mode, files, x, y) {
+        Gio.DBus.session.call('org.whirl.Whirl', '/Whirl', 'org.whirl.Whirl', 'Files',
+            new GLib.Variant('(sasii)', [mode, files, x, y]),
+            null, Gio.DBusCallFlags.NONE, -1, null, null);
     }
 
     // Ctrl+C into the file manager, read the copied paths, then give the clipboard back
@@ -101,8 +144,11 @@ export default class WhirlExtension extends Extension {
         save(saved => {
             const selection = global.display.get_selection();
             let timeout = 0;
-            const changed = selection.connect('owner-changed', (_s, selectionType) => {
-                if (selectionType === Meta.SelectionType.SELECTION_CLIPBOARD)
+            // Before the file manager's copy lands, the old owner goes and Mutter puts back
+            // its own saved text: wait for an owner that offers files.
+            const changed = selection.connect('owner-changed', (_s, selectionType, source) => {
+                if (selectionType === Meta.SelectionType.SELECTION_CLIPBOARD &&
+                    source?.get_mimetypes().some(m => FILE_TYPES.includes(m)))
                     finish(true);
             });
             const finish = copied => {
