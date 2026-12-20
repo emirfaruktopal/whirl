@@ -214,6 +214,7 @@ class Whirl(QObject):
         old = clip.mimeData()
         saved = {f: old.data(f) for f in old.formats()} if old else {}
         changed = False
+        done = False
         timer = QTimer(self)
         timer.setSingleShot(True)
 
@@ -223,7 +224,14 @@ class Whirl(QObject):
             finish()
 
         def finish():
-            clip.dataChanged.disconnect(on_change)
+            nonlocal done
+            if done:
+                return
+            done = True
+            try:
+                clip.dataChanged.disconnect(on_change)
+            except RuntimeError:
+                pass
             timer.stop()
             files = qt_clipboard_files() if changed else []
             if changed:
@@ -237,7 +245,10 @@ class Whirl(QObject):
         clip.dataChanged.connect(on_change)
         timer.timeout.connect(finish)
         timer.start(800)  # nothing selected: no copy happens
-        x11keys.copy()
+        try:
+            x11keys.copy()
+        except Exception:
+            finish()
 
     def _cursor(self) -> tuple:
         pos = QCursor.pos()
@@ -303,8 +314,9 @@ class Whirl(QObject):
             notify.notify(_("Path copied"), "\n".join(map(str, files[:4])), icon=icon_name())
         elif action == "act:terminal":
             folder = files[0].parent
-            subprocess.Popen(terminal(folder), cwd=folder, start_new_session=True,
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if (cmd := terminal(folder)):
+                subprocess.Popen(cmd, cwd=folder, start_new_session=True,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         elif action == "act:send":
             self.send(files)
         elif action in ("act:copy", "act:move"):
@@ -349,8 +361,14 @@ class Whirl(QObject):
         device = next(i for i, n in devices.items() if n == name)
 
         def share():
-            failed = [f.name for f in files if subprocess.run(
-                ["kdeconnect-cli", "-d", device, "--share", str(f)], capture_output=True, timeout=60).returncode]
+            failed = []
+            for f in files:
+                try:
+                    if subprocess.run(["kdeconnect-cli", "-d", device, "--share", str(f)],
+                                      capture_output=True, timeout=60).returncode:
+                        failed.append(f.name)
+                except (OSError, subprocess.TimeoutExpired):
+                    failed.append(f.name)
             notify.notify(_("Sent") if not failed else _("Could not send"),
                           _("Files: {count} → {device}").format(count=len(files) - len(failed), device=name)
                           + "".join(f"\n{n}" for n in failed[:4]),

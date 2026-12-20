@@ -47,7 +47,13 @@ def _string(text: str) -> bytes:
 class _Connection:
     def __init__(self):
         name = os.environ.get("WAYLAND_DISPLAY", "wayland-0")
-        path = name if name.startswith("/") else os.path.join(os.environ["XDG_RUNTIME_DIR"], name)
+        if name.startswith("/"):
+            path = name
+        else:
+            runtime = os.environ.get("XDG_RUNTIME_DIR")
+            if not runtime:
+                raise WaylandError("XDG_RUNTIME_DIR is not set")
+            path = os.path.join(runtime, name)
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.sock.settimeout(2)
         self.sock.connect(path)
@@ -181,8 +187,11 @@ def focused_app_id() -> str | None:
             for obj, opcode, body in conn.roundtrip() + conn.roundtrip():
                 if obj != manager and opcode == 1:  # handle.app_id
                     app_ids[obj] = _str(body)
-                elif obj != manager and opcode == 4 and ACTIVATED in _array(body):  # handle.state
-                    active.add(obj)
+                elif obj != manager and opcode == 4:  # handle.state
+                    if ACTIVATED in _array(body):
+                        active.add(obj)
+                    else:
+                        active.discard(obj)
             return next((app_ids[h] for h in active if h in app_ids), "")
         cosmic = found.get("zcosmic_toplevel_info_v1")
         if cosmic and cosmic[1] >= 2 and "ext_foreign_toplevel_list_v1" in found:

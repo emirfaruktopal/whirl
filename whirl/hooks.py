@@ -25,10 +25,14 @@ def labwc(text: str, tap: str) -> str:
     default = f"    <default /><!-- {MARK} -->\n"
     if not text.strip():
         text = '<?xml version="1.0"?>\n<labwc_config>\n</labwc_config>\n'
-    if (m := re.search(r"<keyboard\b[^>]*>[^\n]*\n", text)):
-        section = text[m.end():text.find("</keyboard>", m.end())]
+    if (m := re.search(r"<keyboard\b[^>]*>", text)):
+        end_tag = text.find("</keyboard>", m.end())
+        section = text[m.end():] if end_tag == -1 else text[m.end():end_tag]
         keep = "" if "<keybind" in section or "<default" in section else default
-        return text[:m.end()] + keep + binds + text[m.end():]
+        if (nl := re.match(r"[^\n<]*\n", text[m.end():])):
+            insert_at = m.end() + nl.end()
+            return text[:insert_at] + keep + binds + text[insert_at:]
+        return text[:m.end()] + "\n" + keep + binds + text[m.end():]
     end = text.rindex("</labwc_config>")
     return text[:end] + f"  <keyboard>\n{default}{binds}  </keyboard>\n" + text[end:]
 
