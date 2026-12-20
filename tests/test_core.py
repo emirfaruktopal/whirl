@@ -312,6 +312,104 @@ def test_package_extension_replaces_a_user_copy(tmp_path, monkeypatch):
     assert not user.exists()
 
 
+def test_labwc_hook_handles_single_line_and_unclosed_keyboard():
+    from whirl import hooks
+    tap = "gdbus call --dest org.whirl.Whirl"
+
+    single = "<labwc_config><keyboard></keyboard></labwc_config>"
+    added = hooks.labwc(single, tap)
+    assert added.count("<keyboard") == 1 and added.count('onRelease="yes"') == 3
+    assert "<default />" in added and "<keyboard>\n" in added and "\n    <keybind " in added
+    removed = hooks.remove(added)
+    assert hooks.MARK not in removed and removed.replace("\n", "") == single
+
+    with_default = "<keyboard><default /></keyboard>"
+    added2 = hooks.labwc(with_default, tap)
+    assert added2.count("<keyboard") == 1 and added2.count("<default />") == 1
+    assert added2.count('onRelease="yes"') == 3 and "<keyboard>\n" in added2
+    assert hooks.remove(added2) == "<keyboard>\n<default /></keyboard>"
+
+    unclosed = "<labwc_config>\n  <keyboard>\n    <repeatRate>25</repeatRate>"
+    added3 = hooks.labwc(unclosed, tap)
+    assert added3.count("<keyboard") == 1 and added3.count('onRelease="yes"') == 3
+    assert "<default />" in added3
+    assert hooks.remove(added3) == unclosed
+
+    unclosed_inline = "<keyboard><default />"
+    added4 = hooks.labwc(unclosed_inline, tap)
+    assert added4.count("<keyboard") == 1 and added4.count("<default />") == 1
+    assert added4.count('onRelease="yes"') == 3
+    assert hooks.remove(added4) == "<keyboard>\n<default />"
+
+
+def test_gnome_enabled_ignores_malformed_gsettings(monkeypatch):
+    from whirl import usersetup
+    for raw in ("not-a-list", "'single-string'"):
+        calls = []
+        monkeypatch.setattr(usersetup, "_gsettings", lambda *a, r=raw: (calls.append(a), r)[1])
+        usersetup._gnome_enabled(True)
+        assert all(c[0] != "set" for c in calls)
+
+
+def test_wayland_missing_xdg_runtime_dir(monkeypatch):
+    import pytest
+    from whirl import wayland
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    monkeypatch.delenv("XDG_RUNTIME_DIR", raising=False)
+    with pytest.raises(wayland.WaylandError):
+        wayland._Connection()
+
+
+def test_wayland_focused_app_id_drops_deactivated_toplevel(monkeypatch, tmp_path):
+    import socket
+    import struct
+    import threading
+
+    from whirl import wayland
+
+    path = tmp_path / "wayland-focus"
+    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    server.bind(str(path))
+    server.listen(1)
+
+    def send_ev(conn, obj, op, payload=b""):
+        conn.sendall(struct.pack("=II", obj, (8 + len(payload)) << 16 | op) + payload)
+
+    def pack_array(items):
+        raw = struct.pack(f"={len(items)}I", *items)
+        return struct.pack("=I", len(raw)) + raw
+
+    def serve():
+        conn, _ = server.accept()
+        data = b""
+        while True:
+            chunk = conn.recv(4096)
+            if not chunk:
+                return
+            data += chunk
+            while len(data) >= 8 and len(data) >= struct.unpack_from("=I", data, 4)[0] >> 16:
+                obj, size_op = struct.unpack_from("=II", data)
+                body, data = data[8:size_op >> 16], data[size_op >> 16:]
+                if (obj, size_op & 0xFFFF) == (1, 0):
+                    callback = struct.unpack_from("=I", body)[0]
+                    if callback == 3:
+                        event = struct.pack("=I", 5) + wayland._string("zwlr_foreign_toplevel_manager_v1") + struct.pack("=I", 3)
+                        send_ev(conn, 2, 0, event)
+                    elif callback == 5:
+                        send_ev(conn, 10, 1, wayland._string("org.gnome.Nautilus"))
+                        send_ev(conn, 10, 4, pack_array([wayland.ACTIVATED]))
+                    elif callback == 6:
+                        send_ev(conn, 10, 4, pack_array([]))
+                    send_ev(conn, callback, 0, struct.pack("=I", 0))
+
+    threading.Thread(target=serve, daemon=True).start()
+    monkeypatch.setenv("WAYLAND_DISPLAY", str(path))
+    try:
+        assert wayland.focused_app_id() == ""
+    finally:
+        server.close()
+
+
 def test_selection_missing_tool_errors_are_localized(monkeypatch):
     import pytest
     from whirl import i18n, selection

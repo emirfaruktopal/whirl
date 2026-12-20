@@ -119,7 +119,13 @@ def _gnome_enabled(on: bool) -> None:
     current = _gsettings("get", "org.gnome.shell", "enabled-extensions")
     if current is None:
         return
-    names = [n for n in ast.literal_eval(current.removeprefix("@as ")) if n != UUID]
+    try:
+        parsed = ast.literal_eval(current.removeprefix("@as "))
+    except (SyntaxError, ValueError):
+        return
+    if not isinstance(parsed, (list, tuple)):
+        return
+    names = [n for n in parsed if n != UUID]
     _gsettings("set", "org.gnome.shell", "enabled-extensions", str(names + [UUID] if on else names))
 
 

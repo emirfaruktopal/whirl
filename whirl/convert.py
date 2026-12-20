@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import errno
 import os
 import secrets
 import shutil
@@ -40,17 +41,48 @@ class Result:
     stamp: tuple[int, int] | None = None  # (size, mtime_ns) of the output when created
 
 
-def _publish(tmp: Path, folder: Path, stem: str, ext: str) -> Path:
+def _publish_file(src: Path, dst: Path, allow_copy: bool = True) -> None:
+    try:
+        os.link(src, dst)
+        return
+    except OSError as exc:
+        if (not allow_copy
+                or exc.errno not in (errno.EPERM, errno.EOPNOTSUPP, errno.ENOSYS, errno.EXDEV, errno.EINVAL)):
+            raise
+    fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
+    try:
+        wf = os.fdopen(fd, "wb")
+    except BaseException:
+        os.close(fd)
+        dst.unlink(missing_ok=True)
+        raise
+    try:
+        with wf, open(src, "rb") as rf:
+            shutil.copyfileobj(rf, wf)
+    except BaseException:
+        dst.unlink(missing_ok=True)
+        raise
+    try:
+        shutil.copystat(src, dst)
+    except OSError:
+        pass
+
+
+def _publish(tmp: Path, folder: Path, stem: str, ext: str, allow_copy: bool = True) -> Path:
     for n in range(10000):
         name = stem if n == 0 else f"{stem} ({n})"
         dst = folder / (f"{name}.{ext}" if ext else name)
         try:
             if tmp.is_dir():
                 dst.mkdir()  # exclusive: never reuses an existing folder
-                for f in sorted(tmp.iterdir()):
-                    os.link(f, dst / f.name)
+                try:
+                    for f in sorted(tmp.iterdir()):
+                        _publish_file(f, dst / f.name, allow_copy=allow_copy)
+                except BaseException:
+                    shutil.rmtree(dst, ignore_errors=True)
+                    raise
             else:
-                os.link(tmp, dst)
+                _publish_file(tmp, dst, allow_copy=allow_copy)
             return dst
         except FileExistsError:
             continue
@@ -87,8 +119,9 @@ def convert(src: Path | list[Path], dst_fmt: str, cancel: threading.Event | None
         fmts.append(fmt)
     fmt = fmts[0]
     if tool:
-        if any(f.id not in tool.inputs for f in fmts) and tool.inputs:
-            return fail(_("{tool}: not for {format} files").format(tool=tool.label, format=fmt.label))
+        bad = next((f for f in fmts if f.id not in tool.inputs), None) if tool.inputs else None
+        if bad:
+            return fail(_("{tool}: not for {format} files").format(tool=tool.label, format=bad.label))
         if not tool.available():
             return fail(_("{tool} needs '{package}'").format(tool=tool.label, package=tool.package))
         engine, out_fmt, stem = tool, tool.out(fmt.id), tool.stem(srcs)
