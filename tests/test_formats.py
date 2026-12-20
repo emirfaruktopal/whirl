@@ -1,5 +1,7 @@
 """New formats, folder outputs, tools and copy/move, with the real tools."""
 
+import gzip
+import io
 import shutil
 import tarfile
 import zipfile
@@ -173,3 +175,45 @@ def test_rtf_to_epub_and_docx(tmp_path):
     assert any("Merhaba RTF" in zipfile.ZipFile(epub).read(n).decode(errors="replace")
                for n in zipfile.ZipFile(epub).namelist() if n.endswith("html"))
     assert formats.sniff(ok(convert.convert(rtf, "docx"))) == "docx"
+
+
+def _make_tar_gz(path, fmt):
+    data = b"merhaba"
+    with tarfile.open(path, "w:gz", format=fmt) as tf:
+        info = tarfile.TarInfo("ic/a.txt")
+        info.size = len(data)
+        tf.addfile(info, io.BytesIO(data))
+    return path
+
+
+def test_plain_gzip_is_not_tar_gz(tmp_path):
+    plain = tmp_path / "hello.txt.gz"
+    plain.write_bytes(gzip.compress(b"hello\n"))
+    assert formats.sniff(plain) is None
+    assert formats.detect(plain) is None
+    assert formats.verify(plain, "gz") is False
+    assert formats.by_extension("hello.txt.gz") is None
+
+
+@pytest.mark.parametrize("tar_fmt", [tarfile.USTAR_FORMAT, tarfile.GNU_FORMAT, tarfile.PAX_FORMAT])
+@pytest.mark.parametrize("suffix", [".tar.gz", ".tgz", ".bin"])
+def test_valid_tar_gz_detected(tmp_path, tar_fmt, suffix):
+    archive = _make_tar_gz(tmp_path / f"paket{suffix}", tar_fmt)
+    assert formats.sniff(archive) == "gz"
+    assert formats.detect(archive).id == "gz"
+    assert formats.verify(archive, "gz") is True
+
+
+def test_tar_gz_by_extension():
+    assert formats.by_extension("archive.tar.gz").id == "gz"
+    assert formats.by_extension("ARCHIVE.TAR.GZ").id == "gz"
+    assert formats.by_extension("archive.tgz").id == "gz"
+
+
+def test_corrupt_and_empty_gzip_not_tar_gz(tmp_path):
+    corrupt = tmp_path / "bad.gz"
+    corrupt.write_bytes(b"\x1f\x8b\x08\x00bad")
+    assert formats.sniff(corrupt) is None
+    zeros = tmp_path / "zeros.gz"
+    zeros.write_bytes(gzip.compress(b"\0" * 512))
+    assert formats.sniff(zeros) is None
