@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import gzip
 import zipfile
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -65,7 +67,7 @@ FORMATS: dict[str, Format] = {f.id: f for f in [
     Format("vtt", "VTT", "subtitle", ("vtt",), "text/vtt", True),
     Format("zip", "ZIP", "archive", ("zip",), "application/zip"),
     Format("tar", "TAR", "archive", ("tar",), "application/x-tar"),
-    Format("gz", "TAR.GZ", "archive", ("tar.gz", "tgz", "gz"), "application/x-compressed-tar"),
+    Format("gz", "TAR.GZ", "archive", ("tar.gz", "tgz"), "application/x-compressed-tar"),
     Format("rar", "RAR", "archive", ("rar",), "application/vnd.rar"),
 ]}
 # Containers whose magic bytes fit several formats; the extension picks the member.
@@ -74,6 +76,8 @@ _BY_EXT = {e: f for f in FORMATS.values() for e in f.extensions}
 
 
 def by_extension(path: str | Path) -> Format | None:
+    if Path(path).name.lower().endswith(".tar.gz"):
+        return FORMATS["gz"]
     return _BY_EXT.get(Path(path).suffix.lower().lstrip("."))
 
 
@@ -101,6 +105,33 @@ def _zip_kind(path) -> str:
     return "zip"
 
 
+def _is_tar_header(block: bytes) -> bool:
+    if len(block) < 512:
+        return False
+    if block[257:262] == b"ustar":
+        return True
+    if block[0] == 0:
+        return False
+    raw = block[148:156].rstrip(b"\0 ").strip()
+    if not raw:
+        return False
+    try:
+        expected = int(raw, 8)
+    except ValueError:
+        return False
+    actual = sum(block[:148]) + 8 * 32 + sum(block[156:512])
+    return actual == expected
+
+
+def _is_tar_gz(path: str | Path) -> bool:
+    try:
+        with gzip.open(path, "rb") as gz:
+            block = gz.read(512)
+    except (OSError, EOFError, zlib.error, gzip.BadGzipFile):
+        return False
+    return _is_tar_header(block)
+
+
 def sniff(path: str | Path) -> str | None:
     """Format id from the magic bytes, None if unknown or unreadable."""
     try:
@@ -118,7 +149,7 @@ def sniff(path: str | Path) -> str | None:
     if h[:7] == b"Rar!\x1a\x07":
         return "rar"
     if h[:2] == b"\x1f\x8b":
-        return "gz"
+        return "gz" if _is_tar_gz(path) else None
     if head[257:262] == b"ustar":
         return "tar"
     if h[:5] == b"{\\rtf":
