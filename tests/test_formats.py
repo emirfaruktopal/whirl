@@ -1,5 +1,7 @@
 """New formats, folder outputs, tools and copy/move, with the real tools."""
 
+import errno
+import os
 import shutil
 import tarfile
 import zipfile
@@ -151,6 +153,40 @@ def test_copy_and_move_never_overwrite(tmp_path):
     moved = fileops.move_to(f, b)
     assert moved.name == "x (2).txt" and not f.exists() and moved.read_text() == "yeni"
     assert (b / "x.txt").read_text() == "eski"
+
+
+def test_copy_and_move_hardlinkless_and_copystat_denied(tmp_path, monkeypatch):
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir(), b.mkdir()
+    f = a / "note.txt"
+    f.write_bytes(b"hello")
+
+    def fail_link(src, dst):
+        raise OSError(errno.EPERM, os.strerror(errno.EPERM))
+
+    def fail_copystat(src, dst, *, follow_symlinks=True):
+        raise PermissionError("copystat denied")
+
+    monkeypatch.setattr(os, "link", fail_link)
+    monkeypatch.setattr(shutil, "copystat", fail_copystat)
+
+    copied = fileops.copy_to(f, b)
+    assert copied.name == "note.txt" and copied.read_bytes() == b"hello"
+    moved = fileops.move_to(f, b)
+    assert moved.name == "note (1).txt" and moved.read_bytes() == b"hello" and not f.exists()
+
+
+def test_copy_and_move_compound_tar_gz_collision_name(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir(), b.mkdir()
+    f = a / "backup.tar.gz"
+    f.write_bytes(b"new-archive")
+    (b / "backup.tar.gz").write_bytes(b"old-archive")
+    copied = fileops.copy_to(f, b)
+    assert copied.name == "backup (1).tar.gz"
+    moved = fileops.move_to(f, b)
+    assert moved.name == "backup (2).tar.gz" and not f.exists()
+    assert (b / "backup.tar.gz").read_bytes() == b"old-archive"
 
 
 def test_gif_to_webm(tmp_path):

@@ -12,15 +12,27 @@ import secrets
 import shutil
 from pathlib import Path
 
+from whirl import formats
 from whirl.convert import _publish
 from whirl.i18n import _
+
+
+def _split_name(src: Path) -> tuple[str, str]:
+    if src.name.lower().endswith(".tar.gz"):
+        return formats.out_name(src), "tar.gz"
+    return src.stem, src.suffix.lstrip(".")
 
 
 def copy_to(src: Path, folder: Path) -> Path:
     tmp = folder / f".{src.name}.whirl-{secrets.token_hex(4)}.part"
     try:
-        shutil.copy2(src, tmp)
-        return _publish(tmp, folder, src.stem, src.suffix.lstrip("."))
+        shutil.copyfile(src, tmp)
+        try:
+            shutil.copystat(src, tmp)
+        except OSError:
+            pass
+        stem, ext = _split_name(src)
+        return _publish(tmp, folder, stem, ext)
     finally:
         tmp.unlink(missing_ok=True)
 
@@ -28,10 +40,11 @@ def copy_to(src: Path, folder: Path) -> Path:
 def move_to(src: Path, folder: Path) -> Path:
     if src.parent.resolve() == folder.resolve():
         return src
+    stem, ext = _split_name(src)
     try:
-        dst = _publish(src, folder, src.stem, src.suffix.lstrip("."))  # a hard link: same disk
+        dst = _publish(src, folder, stem, ext)  # a hard link: same disk
     except OSError as exc:
-        if exc.errno not in (errno.EXDEV, errno.EPERM, errno.EMLINK):
+        if exc.errno not in (errno.EXDEV, errno.EPERM, errno.EMLINK, errno.EOPNOTSUPP, errno.ENOSYS, errno.EINVAL):
             raise
         dst = copy_to(src, folder)  # another disk: copy first
         if dst.stat().st_size != src.stat().st_size:
