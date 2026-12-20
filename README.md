@@ -56,7 +56,7 @@ sudo zypper install --allow-unsigned-rpm ./whirl-*.opensuse.noarch.rpm # openSUS
 sudo pacman -U ./whirl-*-any.pkg.tar.zst                               # Arch, CachyOS, Manjaro
 ```
 
-LibreOffice and Pandoc are suggested, not required: without them their formats are greyed out. Ubuntu 24.04 has no PySide6 package; use the installer there.
+LibreOffice and Pandoc come along with the `.deb` and `.rpm` packages as recommended packages; `apt install --no-install-recommends` (or `dnf --setopt=install_weak_deps=False`) leaves them out. On Arch they are optional dependencies, installed with `pacman -S --needed libreoffice-fresh pandoc-cli`. Without them their formats are greyed out. Ubuntu 24.04 has no PySide6 package; use the installer there.
 
 There is no setup step. At the first login after installing (or the first start, from the menu), Whirl sets up the desktop the same way the installer does, below, and shows a notification of what it did. Sway, Hyprland, labwc and Wayfire do not run the system's autostart entries, so there start Whirl once from the menu; it starts by itself at later logins.
 

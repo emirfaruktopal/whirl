@@ -7,7 +7,7 @@ Section: utils
 Priority: optional
 Depends: python3 (>= 3.11), python3-pyside6.qtwidgets, python3-pyside6.qtdbus, libglib2.0-bin, libnotify-bin,
  wl-clipboard, python3-xlib, imagemagick, ffmpeg, poppler-utils, librsvg2-bin, ghostscript, libarchive-tools
-Suggests: libreoffice, pandoc
+Recommends: libreoffice, pandoc
 Description: convert, edit and move files from a radial wheel
  Select files in any file manager, tap Shift, Ctrl or Alt, and pick a format, tool
  or action from the wheel. Everything runs locally with ImageMagick, FFmpeg,

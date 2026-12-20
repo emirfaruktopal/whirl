@@ -30,11 +30,11 @@ Requires:       poppler-utils
 Requires:       librsvg2-tools
 Requires:       bsdtar
 %endif
-Suggests:       libreoffice
+Recommends:     libreoffice
 %if 0%{?suse_version}
-Suggests:       pandoc-cli
+Recommends:     pandoc-cli
 %else
-Suggests:       pandoc
+Recommends:     pandoc
 %endif
 
 %description
