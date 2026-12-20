@@ -302,3 +302,85 @@ def test_open_wheel_catches_lone_ctrl_and_alt_on_gnome(qapp, png):
     assert w.mode == "actions" and not gone
     tap(w, Qt.Key_Alt)
     assert gone
+
+
+def _bare_whirl():
+    from PySide6.QtCore import QObject
+    from whirl.app import Whirl
+
+    w = Whirl.__new__(Whirl)
+    QObject.__init__(w)
+    w._reading = False
+    w.shown = []
+    w.overlay = type("Overlay", (), {"show_wheel": lambda _self, *a, **kw: w.shown.append((a, kw))})()
+    return w
+
+
+def test_x11_copy_resets_reading_on_error_and_ignores_double_finish(qapp, monkeypatch):
+    from PySide6.QtGui import QGuiApplication
+    from whirl import app as app_mod
+
+    w = _bare_whirl()
+
+    def boom():
+        raise RuntimeError("xtest failed")
+
+    monkeypatch.setattr(app_mod.x11keys, "copy", boom)
+    w._x11_copy("convert")
+    assert w._reading is False and len(w.shown) == 1
+
+    w.shown.clear()
+
+    def change_then_boom():
+        QGuiApplication.clipboard().setText("picked")
+        raise RuntimeError("xtest failed after change")
+
+    monkeypatch.setattr(app_mod.x11keys, "copy", change_then_boom)
+    try:
+        w._x11_copy("convert")
+        assert w._reading is False and len(w.shown) == 1
+    finally:
+        QGuiApplication.clipboard().clear()
+
+
+def test_act_terminal_ignores_missing_terminal(qapp, monkeypatch, tmp_path):
+    from whirl import app as app_mod
+
+    w = _bare_whirl()
+    launched = []
+    monkeypatch.setattr(app_mod, "terminal", lambda folder: None)
+    monkeypatch.setattr(app_mod.subprocess, "Popen", lambda *a, **kw: launched.append((a, kw)))
+    w.act("act:terminal", [tmp_path / "a.png"])
+    assert launched == []
+
+
+def test_send_handles_kdeconnect_oserror_and_timeout(qapp, monkeypatch, tmp_path):
+    import subprocess
+    from types import SimpleNamespace
+    from whirl import app as app_mod
+
+    w = _bare_whirl()
+
+    class SyncThread:
+        def __init__(self, target, daemon=True):
+            self.target = target
+
+        def start(self):
+            self.target()
+
+    monkeypatch.setattr(app_mod.threading, "Thread", SyncThread)
+    for err in (OSError("kdeconnect missing"), subprocess.TimeoutExpired(["kdeconnect-cli"], 60)):
+        notes = []
+
+        def fake_run(argv, **kw):
+            if "-a" in argv:
+                return SimpleNamespace(stdout="dev1 Phone\n", returncode=0)
+            raise err
+
+        monkeypatch.setattr(app_mod.subprocess, "run", fake_run)
+        monkeypatch.setattr(app_mod.notify, "notify", lambda title, body, **kw: notes.append((title, body, kw)))
+        w.send([tmp_path / "a.png"])
+        assert len(notes) == 1
+        assert notes[0][0] == "Could not send"
+        assert "a.png" in notes[0][1]
+        assert notes[0][2]["icon"] == "dialog-error"
