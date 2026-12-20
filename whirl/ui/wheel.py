@@ -362,13 +362,8 @@ class Wheel(QWidget):
             if not icon.isNull():
                 icon.paint(p, QRectF(mid.x() - 14, mid.y() - 26, 28, 28).toRect(), Qt.AlignCenter,
                            QIcon.Normal if t.ready else QIcon.Disabled)
-            label = p.drawText(QRectF(mid.x() - 46, mid.y() + 2, 92, 34), Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap,
-                               slice_label(t))
-            if not t.ready:
-                p.setFont(small)
-                need = _("Needs {packages}").format(packages=distro.packages(t.missing))
-                p.drawText(QRectF(mid.x() - 46, label.bottom(), 92, 16), Qt.AlignHCenter | Qt.AlignTop,
-                           p.fontMetrics().elidedText(need, Qt.ElideRight, 92))
+            p.drawText(QRectF(mid.x() - 46, mid.y() + 2, 92, 34), Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap,
+                       slice_label(t))
 
         p.setPen(QPen(line, 1))
         p.setBrush(pal.color(QPalette.AlternateBase) if self.hover == geometry.HUB else pal.color(QPalette.Base))
@@ -386,6 +381,13 @@ class Wheel(QWidget):
             p.drawText(QRectF(c.x() - INNER, c.y() + 5, 2 * INNER, 16), Qt.AlignCenter, hint)
             return
         p.setFont(small)
+        hovered = self.slices[self.hover] if self.hover is not None and 0 <= self.hover < len(self.slices) else None
+        if hovered is not None and not hovered.ready:  # the slice itself has no room to say what it lacks
+            p.setPen(muted)
+            need = _("Needs {packages}").format(packages=distro.packages(hovered.missing))
+            p.drawText(QRectF(c.x() - INNER + 8, c.y() - 18, 2 * INNER - 16, 36),
+                       Qt.AlignCenter | Qt.TextWordWrap, need)
+            return
         p.setPen(text)
         title = p.fontMetrics().elidedText(self.title, Qt.ElideMiddle, int(2 * INNER - 18))
         p.drawText(QRectF(c.x() - INNER, c.y() - 16, 2 * INNER, 16), Qt.AlignCenter, title)
