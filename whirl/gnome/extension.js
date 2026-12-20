@@ -30,17 +30,37 @@ export default class WhirlExtension extends Extension {
         this._show = Main.locatePointer.show;
         Main.locatePointer.show = () => this._tap();
 
-        // Focus stealing prevention would keep the keys on the file manager.
+        // A Wayland window has no class or title yet when it is created: wait until it is shown.
         this._created = global.display.connect('window-created', (_display, window) => {
-            if (window.get_wm_class() !== 'whirl')
-                return;
-            // Titles carry the application name: "Whirl wheel — Whirl".
-            const title = window.get_title() ?? '';
-            if (title.startsWith('Whirl wheel'))
-                Main.activateWindow(window);
-            else if (title.startsWith('Whirl shelf'))
-                window.make_above();
+            const shown = window.connect('shown', () => {
+                window.disconnect(shown);
+                if (window.get_wm_class() !== 'whirl')
+                    return;
+                // Titles carry the application name: "Whirl wheel — Whirl".
+                const title = window.get_title() ?? '';
+                if (title.startsWith('Whirl wheel')) {
+                    this._seeThrough(window);
+                    // Focus stealing prevention would keep the keys on the file manager.
+                    Main.activateWindow(window);
+                } else if (title.startsWith('Whirl shelf')) {
+                    window.make_above();
+                }
+            });
         });
+    }
+
+    // Mutter backs a full-screen window that is not opaque with black, and while the window
+    // is fully opaque it stops drawing the windows under it: hide the backdrop, keep it at 254.
+    _seeThrough(window) {
+        const actor = window.get_compositor_private();
+        const hide = child => child.constructor === Clutter.Actor && child.hide();
+        actor.get_children().forEach(hide);
+        actor.connect('child-added', (_actor, child) => hide(child));
+        actor.connect('notify::opacity', () => {
+            if (actor.opacity === 255)
+                actor.opacity = 254;
+        });
+        actor.opacity = Math.min(actor.opacity, 254);
     }
 
     disable() {
@@ -73,7 +93,11 @@ export default class WhirlExtension extends Extension {
         const clipboard = St.Clipboard.get_default();
         const type = St.ClipboardType.CLIPBOARD;
         const mime = clipboard.get_mimetypes(type).find(m => !m.startsWith('application/x-kde') && m !== 'SAVE_TARGETS');
-        const save = callback => mime ? clipboard.get_content(type, mime, (_c, bytes) => callback(bytes)) : callback(null);
+        // The bytes handed to the callback are freed after it returns: keep a copy, or
+        // restoring them later crashes the Shell.
+        const save = callback => mime
+            ? clipboard.get_content(type, mime, (_c, bytes) => callback(bytes ? new GLib.Bytes(bytes.get_data()) : null))
+            : callback(null);
         save(saved => {
             const selection = global.display.get_selection();
             let timeout = 0;
