@@ -138,5 +138,6 @@
  "Restart": "Käynnistä uudelleen",
  "Restart Whirl to use the new language.": "Käynnistä Whirl uudelleen, niin uusi kieli otetaan käyttöön.",
  "Whirl is set up": "Whirl on otettu käyttöön",
- "remove the shortcuts and desktop settings Whirl added; run it before removing the package": "poistaa Whirlin lisäämät pikanäppäimet ja työpöytäasetukset; suorita ennen paketin poistamista"
+ "remove the shortcuts and desktop settings Whirl added; run it before removing the package": "poistaa Whirlin lisäämät pikanäppäimet ja työpöytäasetukset; suorita ennen paketin poistamista",
+ "Needs {packages}": "Vaatii {packages}"
 }

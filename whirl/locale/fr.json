@@ -138,5 +138,6 @@
  "Restart": "Redémarrer",
  "Restart Whirl to use the new language.": "Redémarrez Whirl pour utiliser la nouvelle langue.",
  "Whirl is set up": "Whirl est configuré",
- "remove the shortcuts and desktop settings Whirl added; run it before removing the package": "supprime les raccourcis et réglages du bureau ajoutés par Whirl ; à lancer avant de désinstaller le paquet"
+ "remove the shortcuts and desktop settings Whirl added; run it before removing the package": "supprime les raccourcis et réglages du bureau ajoutés par Whirl ; à lancer avant de désinstaller le paquet",
+ "Needs {packages}": "Requiert {packages}"
 }

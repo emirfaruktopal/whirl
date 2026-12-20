@@ -138,5 +138,6 @@
  "Restart": "Genstart",
  "Restart Whirl to use the new language.": "Genstart Whirl for at bruge det nye sprog.",
  "Whirl is set up": "Whirl er sat op",
- "remove the shortcuts and desktop settings Whirl added; run it before removing the package": "fjerner de genveje og skrivebordsindstillinger, Whirl har tilføjet; kør det, før pakken fjernes"
+ "remove the shortcuts and desktop settings Whirl added; run it before removing the package": "fjerner de genveje og skrivebordsindstillinger, Whirl har tilføjet; kør det, før pakken fjernes",
+ "Needs {packages}": "Kræver {packages}"
 }

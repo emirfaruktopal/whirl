@@ -138,5 +138,6 @@
  "Restart": "Перезапустить",
  "Restart Whirl to use the new language.": "Перезапустите Whirl, чтобы применить новый язык.",
  "Whirl is set up": "Whirl настроен",
- "remove the shortcuts and desktop settings Whirl added; run it before removing the package": "удаляет сочетания клавиш и настройки рабочего стола, добавленные Whirl; запустите перед удалением пакета"
+ "remove the shortcuts and desktop settings Whirl added; run it before removing the package": "удаляет сочетания клавиш и настройки рабочего стола, добавленные Whirl; запустите перед удалением пакета",
+ "Needs {packages}": "Требуется {packages}"
 }

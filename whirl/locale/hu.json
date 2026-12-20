@@ -138,5 +138,6 @@
  "Restart": "Újraindítás",
  "Restart Whirl to use the new language.": "Indítsd újra a Whirlt az új nyelv használatához.",
  "Whirl is set up": "A Whirl be van állítva",
- "remove the shortcuts and desktop settings Whirl added; run it before removing the package": "eltávolítja a Whirl által hozzáadott billentyűparancsokat és asztali beállításokat; a csomag eltávolítása előtt futtasd"
+ "remove the shortcuts and desktop settings Whirl added; run it before removing the package": "eltávolítja a Whirl által hozzáadott billentyűparancsokat és asztali beállításokat; a csomag eltávolítása előtt futtasd",
+ "Needs {packages}": "Szükséges: {packages}"
 }

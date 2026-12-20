@@ -362,11 +362,13 @@ class Wheel(QWidget):
             if not icon.isNull():
                 icon.paint(p, QRectF(mid.x() - 14, mid.y() - 26, 28, 28).toRect(), Qt.AlignCenter,
                            QIcon.Normal if t.ready else QIcon.Disabled)
-            p.drawText(QRectF(mid.x() - 46, mid.y() + 2, 92, 34), Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap,
-                       slice_label(t))
+            label = p.drawText(QRectF(mid.x() - 46, mid.y() + 2, 92, 34), Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap,
+                               slice_label(t))
             if not t.ready:
                 p.setFont(small)
-                p.drawText(QRectF(mid.x() - 46, mid.y() + 34, 92, 16), Qt.AlignCenter, f"{distro.packages(t.missing)} gerekli")
+                need = _("Needs {packages}").format(packages=distro.packages(t.missing))
+                p.drawText(QRectF(mid.x() - 46, label.bottom(), 92, 16), Qt.AlignHCenter | Qt.AlignTop,
+                           p.fontMetrics().elidedText(need, Qt.ElideRight, 92))
 
         p.setPen(QPen(line, 1))
         p.setBrush(pal.color(QPalette.AlternateBase) if self.hover == geometry.HUB else pal.color(QPalette.Base))

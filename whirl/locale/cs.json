@@ -138,5 +138,6 @@
  "Restart": "Restartovat",
  "Restart Whirl to use the new language.": "Restartujte Whirl, aby se použil nový jazyk.",
  "Whirl is set up": "Whirl je nastaven",
- "remove the shortcuts and desktop settings Whirl added; run it before removing the package": "odebere klávesové zkratky a nastavení plochy, které Whirl přidal; spusťte před odebráním balíčku"
+ "remove the shortcuts and desktop settings Whirl added; run it before removing the package": "odebere klávesové zkratky a nastavení plochy, které Whirl přidal; spusťte před odebráním balíčku",
+ "Needs {packages}": "Vyžaduje {packages}"
 }

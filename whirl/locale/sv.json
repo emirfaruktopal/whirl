@@ -138,5 +138,6 @@
  "Restart": "Starta om",
  "Restart Whirl to use the new language.": "Starta om Whirl för att använda det nya språket.",
  "Whirl is set up": "Whirl är inställt",
- "remove the shortcuts and desktop settings Whirl added; run it before removing the package": "tar bort kortkommandona och skrivbordsinställningarna som Whirl lade till; kör det innan paketet tas bort"
+ "remove the shortcuts and desktop settings Whirl added; run it before removing the package": "tar bort kortkommandona och skrivbordsinställningarna som Whirl lade till; kör det innan paketet tas bort",
+ "Needs {packages}": "Kräver {packages}"
 }
