@@ -104,7 +104,9 @@ class PdfSplit(Tool):
     binaries, package, inputs, is_multi = ("pdfseparate",), "poppler", frozenset({"pdf"}), True
 
     def run(self, srcs, dst, src_fmt):
-        return ["pdfseparate", _abs(srcs[0]), str(Path(_abs(dst), f"{srcs[0].stem}-%d.pdf"))]
+        folder = _abs(dst).replace("%", "%%")
+        stem = srcs[0].stem.replace("%", "%%")
+        return ["pdfseparate", _abs(srcs[0]), str(Path(folder, f"{stem}-%d.pdf"))]
 
 
 class _FF(Tool, FFmpeg):

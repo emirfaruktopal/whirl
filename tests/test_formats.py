@@ -69,10 +69,59 @@ def test_subtitles_round_trip(tmp_path):
     assert ok(convert.convert(srt, "txt")).read_text() == "Merhaba\n\nDünya\n"
 
 
+def test_vtt_comments_styles_and_cue_settings(tmp_path):
+    vtt = tmp_path / "clip.vtt"
+    raw = (
+        "WEBVTT - Demo\r\n"
+        "\r\n"
+        "NOTE arrow --> comment\r"
+        "00:00.500 --> 00:01.000\r"
+        "ignored\r\n"
+        "\r\n"
+        "STYLE\r\n"
+        "::cue { color: yellow; /* 00:00.000 --> 00:01.000 */ }\r\n"
+        "\r\n"
+        "REGION\r\n"
+        "id:r1\r\n"
+        "width:40%\r\n"
+        "\r\n"
+        "NOTE\r\n"
+        "00:00.100 --> 00:00.200\r\n"
+        "\r\n"
+        "00:01.200 --> 00:02.500 align:start position:0%\r\n"
+        "A --> B\r"
+        "Devam\r\n"
+        "\r\n"
+        "cue-2\r\n"
+        "01:02:03.400 --> 01:02:04.500 line:0%\r\n"
+        "Son\r\n"
+    )
+    vtt.write_bytes(raw.encode("utf-8"))
+    srt = ok(convert.convert(vtt, "srt"))
+    assert srt.read_text() == (
+        "1\n00:00:01,200 --> 00:00:02,500\nA --> B\nDevam\n\n"
+        "2\n01:02:03,400 --> 01:02:04,500\nSon\n"
+    )
+    assert ok(convert.convert(vtt, "txt")).read_text() == "A --> B\nDevam\n\nSon\n"
+    empty = tmp_path / "empty.vtt"
+    empty.write_text("WEBVTT\n\nNOTE arrow --> only comment\n")
+    r = convert.convert(empty, "srt")
+    assert r.status == "failed" and "No subtitle lines found" in r.message
+
+
 def test_tables(tmp_path):
     csv = tmp_path / "t.csv"
     csv.write_text('ad,not\n"Ali, Veli",90\n')
     assert ok(convert.convert(csv, "tsv")).read_text() == 'ad\tnot\nAli, Veli\t90\n'
+
+
+def test_tables_uppercase_tsv(tmp_path):
+    tsv = tmp_path / "DATA.TSV"
+    tsv.write_text("ad\tnot\nAli, Veli\t90\n")
+    csv_out = ok(convert.convert(tsv, "csv"))
+    assert csv_out.read_text() == 'ad,not\n"Ali, Veli",90\n'
+    back = ok(convert.convert(csv_out, "tsv"))
+    assert back.read_text() == "ad\tnot\nAli, Veli\t90\n"
 
 
 @pytest.mark.skipif(not shutil.which("bsdtar"), reason="bsdtar yok")
@@ -117,6 +166,15 @@ def test_pdf_tools(pdf):
     merged = ok(convert.convert(pages, "tool:pdf-merge"))
     assert formats.sniff(merged) == "pdf"
     assert formats.sniff(ok(convert.convert(pdf, "tool:pdf-compress"))) == "pdf"
+
+
+def test_pdf_split_percent_in_name(pdf):
+    src = pdf.rename(pdf.parent / "50% rapor.pdf")
+    split = ok(convert.convert(src, "tool:pdf-split"))
+    pages = sorted(split.iterdir())
+    assert split.is_dir() and split.name == "50% rapor (pages)"
+    assert [p.name for p in pages] == ["50% rapor-1.pdf", "50% rapor-2.pdf"]
+    assert all(formats.sniff(p) == "pdf" for p in pages)
 
 
 @pytest.mark.parametrize("tool,fmt", [("tool:mute", "mp4"), ("tool:frame", "png"), ("tool:video-rotate", "mp4"),

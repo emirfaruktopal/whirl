@@ -139,3 +139,11 @@ def test_publish_dir_cleans_up_on_mid_publish_failure(tmp_path, monkeypatch):
     with pytest.raises(OSError):
         convert._publish(src_dir, tmp_path, "rapor JPG", "")
     assert not (tmp_path / "rapor JPG").exists()
+
+
+def test_mixed_type_tool_reports_offending_format(png, tmp_path):
+    txt = tmp_path / "not.txt"
+    txt.write_text("merhaba")
+    r = convert.convert([png, txt], "tool:topdf")
+    assert r.status == "failed"
+    assert "TXT" in r.message and "PNG" not in r.message

@@ -68,27 +68,33 @@ def pdf_epub(src: str, dst: str, title: str) -> None:
                    input=page, text=True, check=True, stdout=sys.stderr)
 
 
-_TIME = re.compile(r"(\d+:\d\d:\d\d)[,.](\d{3})")
+_CUE = re.compile(r"^\s*((?:\d+:)?\d\d:\d\d[,.]\d{3})\s*-->\s*((?:\d+:)?\d\d:\d\d[,.]\d{3})(?:\s.*)?$")
 
 
 def subtitles(src: str, dst: str, fmt: str) -> None:
-    text = Path(src).read_text(encoding="utf-8-sig", errors="replace").replace("\r\n", "\n")
-    blocks = [b for b in re.split(r"\n\s*\n", text.strip()) if "-->" in b]
-    if not blocks:
-        sys.exit(_("No subtitle lines found"))
+    text = Path(src).read_text(encoding="utf-8-sig", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
     out = []
-    for i, block in enumerate(blocks, 1):
+    for block in re.split(r"\n\s*\n", text.strip()):
         lines = block.splitlines()
-        at = next(n for n, line in enumerate(lines) if "-->" in line)
-        timing, words = lines[at], lines[at + 1:]
+        first = next((line.strip() for line in lines if line.strip()), "")
+        if (first in {"WEBVTT", "NOTE", "STYLE", "REGION"}
+                or first.startswith(("WEBVTT ", "WEBVTT\t", "NOTE ", "NOTE\t"))):
+            continue
+        found = next(((n, m) for n, line in enumerate(lines) if (m := _CUE.match(line))), None)
+        if found is None:
+            continue
+        at, match = found
+        words = lines[at + 1:]
         if fmt == "txt":
             out.append("\n".join(words))
         elif fmt == "srt":
-            start, end = [_TIME.sub(r"\1,\2", _full(t.split()[0])) for t in timing.split("-->")]
-            out.append(f"{i}\n{start} --> {end}\n" + "\n".join(words))
+            start, end = (_full(t).replace(".", ",") for t in (match.group(1), match.group(2)))
+            out.append(f"{len(out) + 1}\n{start} --> {end}\n" + "\n".join(words))
         else:
-            start, end = [_TIME.sub(r"\1.\2", _full(t.split()[0])) for t in timing.split("-->")]
+            start, end = (_full(t).replace(",", ".") for t in (match.group(1), match.group(2)))
             out.append(f"{start} --> {end}\n" + "\n".join(words))
+    if not out:
+        sys.exit(_("No subtitle lines found"))
     head = "WEBVTT\n\n" if fmt == "vtt" else ""
     Path(dst).write_text(head + "\n\n".join(out) + "\n", encoding="utf-8")
 
@@ -99,7 +105,7 @@ def _full(t: str) -> str:
 
 def table(src: str, dst: str, fmt: str) -> None:
     with open(src, newline="", encoding="utf-8-sig", errors="replace") as fh:
-        rows = list(csv.reader(fh, delimiter="\t" if src.endswith(".tsv") else ","))
+        rows = list(csv.reader(fh, delimiter="\t" if (src.lower().endswith(".tsv") or fmt == "csv") else ","))
     with open(dst, "w", newline="", encoding="utf-8") as fh:
         csv.writer(fh, delimiter="\t" if fmt == "tsv" else ",").writerows(rows)
 

@@ -119,8 +119,9 @@ def convert(src: Path | list[Path], dst_fmt: str, cancel: threading.Event | None
         fmts.append(fmt)
     fmt = fmts[0]
     if tool:
-        if any(f.id not in tool.inputs for f in fmts) and tool.inputs:
-            return fail(_("{tool}: not for {format} files").format(tool=tool.label, format=fmt.label))
+        bad = next((f for f in fmts if f.id not in tool.inputs), None) if tool.inputs else None
+        if bad:
+            return fail(_("{tool}: not for {format} files").format(tool=tool.label, format=bad.label))
         if not tool.available():
             return fail(_("{tool} needs '{package}'").format(tool=tool.label, package=tool.package))
         engine, out_fmt, stem = tool, tool.out(fmt.id), tool.stem(srcs)
