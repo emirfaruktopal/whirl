@@ -41,12 +41,13 @@ class Result:
     stamp: tuple[int, int] | None = None  # (size, mtime_ns) of the output when created
 
 
-def _publish_file(src: Path, dst: Path) -> None:
+def _publish_file(src: Path, dst: Path, allow_copy: bool = True) -> None:
     try:
         os.link(src, dst)
         return
     except OSError as exc:
-        if exc.errno not in (errno.EPERM, errno.EOPNOTSUPP, errno.ENOSYS, errno.EXDEV, errno.EINVAL):
+        if (not allow_copy
+                or exc.errno not in (errno.EPERM, errno.EOPNOTSUPP, errno.ENOSYS, errno.EXDEV, errno.EINVAL)):
             raise
     fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
     try:
@@ -67,7 +68,7 @@ def _publish_file(src: Path, dst: Path) -> None:
         pass
 
 
-def _publish(tmp: Path, folder: Path, stem: str, ext: str) -> Path:
+def _publish(tmp: Path, folder: Path, stem: str, ext: str, allow_copy: bool = True) -> Path:
     for n in range(10000):
         name = stem if n == 0 else f"{stem} ({n})"
         dst = folder / (f"{name}.{ext}" if ext else name)
@@ -76,12 +77,12 @@ def _publish(tmp: Path, folder: Path, stem: str, ext: str) -> Path:
                 dst.mkdir()  # exclusive: never reuses an existing folder
                 try:
                     for f in sorted(tmp.iterdir()):
-                        _publish_file(f, dst / f.name)
+                        _publish_file(f, dst / f.name, allow_copy=allow_copy)
                 except BaseException:
                     shutil.rmtree(dst, ignore_errors=True)
                     raise
             else:
-                _publish_file(tmp, dst)
+                _publish_file(tmp, dst, allow_copy=allow_copy)
             return dst
         except FileExistsError:
             continue

@@ -176,6 +176,30 @@ def test_copy_and_move_hardlinkless_and_copystat_denied(tmp_path, monkeypatch):
     assert moved.name == "note (1).txt" and moved.read_bytes() == b"hello" and not f.exists()
 
 
+def test_move_aborts_if_source_changes_during_fallback_copy(tmp_path, monkeypatch):
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir(), b.mkdir()
+    f = a / "growing.txt"
+    f.write_bytes(b"abc")
+
+    def fail_link(src, dst):
+        raise OSError(errno.EXDEV, os.strerror(errno.EXDEV))
+
+    def growing_copy(src, folder):
+        dst = folder / src.name
+        dst.write_bytes(src.read_bytes())
+        src.write_bytes(b"abcdef")
+        return dst
+
+    monkeypatch.setattr(os, "link", fail_link)
+    monkeypatch.setattr(fileops, "copy_to", growing_copy)
+
+    with pytest.raises(OSError, match="incompletely"):
+        fileops.move_to(f, b)
+    assert f.exists() and f.read_bytes() == b"abcdef"
+    assert not (b / "growing.txt").exists()
+
+
 def test_copy_and_move_compound_tar_gz_collision_name(tmp_path):
     a, b = tmp_path / "a", tmp_path / "b"
     a.mkdir(), b.mkdir()

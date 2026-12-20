@@ -42,12 +42,16 @@ def move_to(src: Path, folder: Path) -> Path:
         return src
     stem, ext = _split_name(src)
     try:
-        dst = _publish(src, folder, stem, ext)  # a hard link: same disk
+        dst = _publish(src, folder, stem, ext, allow_copy=False)  # a hard link: same disk
     except OSError as exc:
         if exc.errno not in (errno.EXDEV, errno.EPERM, errno.EMLINK, errno.EOPNOTSUPP, errno.ENOSYS, errno.EINVAL):
             raise
+        before = src.stat()
         dst = copy_to(src, folder)  # another disk: copy first
-        if dst.stat().st_size != src.stat().st_size:
+        after = src.stat()
+        if (dst.stat().st_size != before.st_size
+                or (after.st_ino, after.st_dev, after.st_size, after.st_mtime_ns)
+                != (before.st_ino, before.st_dev, before.st_size, before.st_mtime_ns)):
             dst.unlink()
             raise OSError(_("{file} was copied incompletely; the original was left in place").format(file=src.name)) from exc
     os.unlink(src)
