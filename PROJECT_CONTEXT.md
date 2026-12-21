@@ -193,6 +193,20 @@ The tag `backup-v0.4.0-old` points to `330dd6f`, which is outside `main`. Mainta
 
 ## Development history
 
+### 2026-12-21: Merge Dependabot PRs #8 and #9
+- **Change:**
+  - `release.yml` now uses `actions/upload-artifact@v7` (#8, 5b9e1ea) and `actions/download-artifact@v8` (#9, f2aec36).
+  - Both were squash-merged.
+- **Reason:** the first Dependabot version-update PRs, approved by the maintainer.
+- **Technical decisions:** the release notes were reviewed before merging.
+  - Both actions now run on Node.js 24. The upload step runs inside glibc-based containers (Debian, Fedora, openSUSE and Arch), so this is expected to work.
+  - Breaking changes that do not apply here:
+    - `archive: false` is opt-in, and the workflow does not set it.
+    - download-artifact v5 changed the output path of single-artifact downloads by ID. The release job downloads all artifacts, without a name and with `merge-multiple`.
+  - Now enabled by default: download-artifact v8 fails on a digest mismatch.
+- **Verification:** no CI ran, because the workflow runs only on `v*` tags. **Unverified until the next release.** If the next release fails at the upload or download step, these two PRs are the first suspects.
+- **Remaining work:** check the next release run. `actions/checkout` is still at v4, and the latest is v7.0.1; Dependabot may open a PR for it.
+
 ### 2026-12-21: Turn on Dependabot
 - **Change:**
   - On GitHub, Dependabot security updates were enabled. Dependabot alerts were already on.
