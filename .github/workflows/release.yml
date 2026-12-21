@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     container: ${{ matrix.image }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Check the tag against the version
         run: |
           version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' whirl/__init__.py)
