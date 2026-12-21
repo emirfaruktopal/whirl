@@ -73,6 +73,7 @@ Data flow for one tap:
 | `packaging/stage.sh` | Lays out installed files under DESTDIR; shared by all package formats. |
 | `packaging/arch/PKGBUILD`, `packaging/whirl.spec`, `packaging/debian/control` | Package recipes. `@VERSION@` is filled in by `build.sh`. |
 | `.github/workflows/release.yml` | On tag `v*`, runs two jobs (detailed below). |
+| `.github/dependabot.yml` | Monthly Dependabot version-update PRs for the GitHub Actions in the workflow and the `pip` dependencies in `pyproject.toml`. |
 | `data/` | Desktop entry and autostart entry. |
 | `assets/` | README banner. |
 | `README.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `LICENSE` (MIT), `LICENSE-CC-BY-4.0` (docs and assets) | Project documents. |
@@ -191,6 +192,19 @@ The tag `backup-v0.4.0-old` points to `330dd6f`, which is outside `main`. Mainta
 | 2026-12-21 | 9a1933d, a8a209c | OBS openSUSE and Fedora repositories; README "From a repository" |
 
 ## Development history
+
+### 2026-12-21: Turn on Dependabot
+- **Change:**
+  - On GitHub, Dependabot security updates were enabled. Dependabot alerts were already on.
+  - New `.github/dependabot.yml` requests monthly version-update PRs for `github-actions` and `pip`.
+- **Reason:** the maintainer asked for Dependabot's alerts, security PRs and version updates.
+- **Impact:** Dependabot opens PRs, and the maintainer merges or closes them. It does not watch the system tools that distributions install (ImageMagick, FFmpeg, LibreOffice and others).
+- **Verification:**
+  - `gh api repos/emirfaruktopal/whirl/automated-security-fixes` returns `enabled: true`.
+  - `vulnerability-alerts` returns 204.
+  - 0 open alerts.
+  - The YAML parses.
+  - Not verified: the first Dependabot run, which starts only after the file is on `main`.
 
 ### 2026-12-21: Stop publishing to distribution repositories
 - **Change:**
