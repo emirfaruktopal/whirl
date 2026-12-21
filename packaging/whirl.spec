@@ -73,5 +73,3 @@ packaging/stage.sh %{buildroot}
 %dir %{_datadir}/gnome-shell/extensions
 %{_datadir}/gnome-shell/extensions/whirl@emirfaruktopal.github.io
 %config(noreplace) %{_sysconfdir}/xdg/autostart/whirl.desktop
-
-%changelog

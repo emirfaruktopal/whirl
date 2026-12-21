@@ -41,35 +41,6 @@ Only `PySide6` is required. Every other tool is optional: a missing one greys ou
 
 On Fedora and openSUSE, the distribution's own FFmpeg lacks the H.264 encoder used for MP4; install `ffmpeg` from RPM Fusion (Fedora) or Packman (openSUSE). On openSUSE, the Python packages carry the interpreter's version (`python313-…` for Python 3.13). On Wayland (except GNOME), reading the selection needs `wl-clipboard`; X11 needs `python-xlib`.
 
-### From a repository
-
-Arch, openSUSE and Fedora can add Whirl's repository on the [Open Build Service](https://build.opensuse.org/project/show/home:emirfaruktopal); new versions then arrive with the system's own updates. Accept the repository's signing key when asked.
-
-Arch, CachyOS, Manjaro:
-
-```sh
-curl -fsSL https://download.opensuse.org/repositories/home:/emirfaruktopal/Arch/x86_64/home_emirfaruktopal_Arch.key | sudo pacman-key --add -
-sudo pacman-key --lsign-key 141E967A722DF5A832282DCABDA5425F9048C3F4
-printf '\n[home_emirfaruktopal_Arch]\nServer = https://download.opensuse.org/repositories/home:/emirfaruktopal/Arch/$arch\n' | sudo tee -a /etc/pacman.conf
-sudo pacman -Syu whirl
-```
-
-openSUSE Tumbleweed (on Leap 16.0, write `openSUSE_Leap_16.0` in place of `openSUSE_Tumbleweed`):
-
-```sh
-sudo zypper addrepo -f https://download.opensuse.org/repositories/home:/emirfaruktopal/openSUSE_Tumbleweed/home:emirfaruktopal.repo
-sudo zypper install whirl
-```
-
-Fedora 44 and 45:
-
-```sh
-sudo curl -fsSLo /etc/yum.repos.d/whirl.repo https://download.opensuse.org/repositories/home:/emirfaruktopal/Fedora_$(rpm -E %fedora)/home:emirfaruktopal.repo
-sudo dnf install whirl
-```
-
-Updates come with `sudo pacman -Syu`, `sudo zypper update` or `sudo dnf upgrade`. What the package installs, and the first start, are the same as for a downloaded package, below.
-
 ### From a package
 
 Each [release](https://github.com/emirfaruktopal/whirl/releases) has packages that pull in the tools above. The commands below do not download anything:

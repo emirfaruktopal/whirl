@@ -1,4 +1,3 @@
-# Maintainer: Emir <linuxgundem@protonmail.com>
 pkgname=whirl
 pkgver=@VERSION@
 pkgrel=1

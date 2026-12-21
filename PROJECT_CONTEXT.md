@@ -69,11 +69,10 @@ Data flow for one tap:
 | `whirl/` | Application package (see above) |
 | `tests/` | pytest suite. `test_desktop.py` opens real Dolphin windows and runs only with `WHIRL_DESKTOP_TESTS=1`. `matrix.py` is a manual script that tries every conversion and tool on real samples. |
 | `install.sh` | Per-user install from a checkout to `~/.local`. `--uninstall` removes it. Runs `pkill -f "python3 -m whirl"`. |
-| `packaging/build.sh` | `deb`, `rpm` and `arch` build packages on the matching distribution. `aur` writes PKGBUILD and .SRCINFO from the pushed tag. `obs` writes PKGBUILD, spec, `whirl.changes` and the source archive for the Open Build Service. |
+| `packaging/build.sh` | `deb`, `rpm` and `arch` build packages on the matching distribution. |
 | `packaging/stage.sh` | Lays out installed files under DESTDIR; shared by all package formats. |
 | `packaging/arch/PKGBUILD`, `packaging/whirl.spec`, `packaging/debian/control` | Package recipes. `@VERSION@` is filled in by `build.sh`. |
-| `packaging/whirl.changes` | openSUSE changelog for the spec (newest entry first, 67-column lines, format from the openSUSE wiki page "Creating a changes file (RPM)"). OBS merges it into `%changelog`. |
-| `.github/workflows/release.yml` | On tag `v*`, runs three jobs (detailed below). |
+| `.github/workflows/release.yml` | On tag `v*`, runs two jobs (detailed below). |
 | `data/` | Desktop entry and autostart entry. |
 | `assets/` | README banner. |
 | `README.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `LICENSE` (MIT), `LICENSE-CC-BY-4.0` (docs and assets) | Project documents. |
@@ -83,7 +82,6 @@ Data flow for one tap:
 The jobs in `release.yml`:
 1. **`package`:** checks that the tag matches `__version__`, then builds deb (debian:13), rpm (fedora:latest, opensuse/tumbleweed) and arch (archlinux:base-devel) in containers.
 2. **`release`:** creates the GitHub release with the four packages.
-3. **`obs`:** runs `build.sh obs` and commits the result to OBS `home:emirfaruktopal/whirl`. It uses the `OBS_USER` and `OBS_PASSWORD` repository secrets.
 
 ## 4. Developing, running, testing, releasing
 
@@ -97,20 +95,18 @@ The jobs in `release.yml`:
 - Conversion matrix: `.venv/bin/python tests/matrix.py`. Last run is **Unknown**.
 
 **Release** (the procedure used for 0.4.1 to 0.4.9):
-1. Bump `version` in `pyproject.toml` and `__version__` in `whirl/__init__.py`. From 0.4.10 on, also add a `packaging/whirl.changes` entry naming the new version; without it rpmlint warns `no-version-in-last-changelog`.
+1. Bump `version` in `pyproject.toml` and `__version__` in `whirl/__init__.py`.
 2. Commit as `chore: release X.Y.Z`.
 3. Create the annotated tag `vX.Y.Z` and push `main` and the tag.
-4. The workflow publishes the GitHub release and updates OBS.
-5. Separately, the download commands in `web/index.html` are bumped by hand. The site's script also rewrites the deb and arch commands to the latest release at runtime.
+4. The workflow publishes the GitHub release.
+5. Separately, the download commands in `web/index.html` are bumped by hand. The site's script also rewrites the deb, Fedora, openSUSE and Arch commands to the latest release at runtime.
 
 **Distribution channels:**
 
 | Channel | Status |
 | --- | --- |
 | GitHub Releases | `.deb`, Fedora `.rpm`, openSUSE `.rpm` (unsigned) and Arch `.pkg.tar.zst` |
-| OBS repos (`home:emirfaruktopal`, all built automatically from each tag) | Arch (signed, key fingerprint `141E967A722DF5A832282DCABDA5425F9048C3F4`), openSUSE_Tumbleweed, openSUSE_Leap_16.0, Fedora_45 and Fedora_44. Install commands are in `README.md` → "From a repository". |
-| AUR | Not published. See section 6. |
-| openSUSE Factory | Not in Factory yet. Submit request 1407725 to the devel project `X11:Utilities` is open; see section 6. |
+| Distribution repositories (OBS, AUR, openSUSE Factory) | None. Dropped by the maintainer on 2026-12-21; see section 8. |
 
 ## 5. Implemented features and stages
 
@@ -145,11 +141,8 @@ There is no roadmap file in the repository. The items below come from maintainer
 
 | Item | State |
 | --- | --- |
-| openSUSE Factory (Tumbleweed) | **In progress.** On 2026-12-21 the OBS subproject `home:emirfaruktopal:factory` was created. It holds only `whirl.spec`, `whirl.changes` and `whirl-0.4.9.tar.gz`, so the Arch PKGBUILD stays out of Factory. Its Tumbleweed build succeeded with rpmlint at 0 errors and 1 warning (`no-%check-section`). On 2026-12-21 submit request [1407725](https://build.opensuse.org/request/show/1407725) was opened from `home:emirfaruktopal:factory/whirl` to the devel project `X11:Utilities` (where `flameshot` and `xclip` live). It was in state `new` when last checked on 2026-12-21. After `X11:Utilities` accepts it, a second request goes from there to `openSUSE:Factory`; that one also needs the maintainer's approval. The opensuse-factory mailing list introduction recommended by the wiki has not been written. The release workflow does not update this subproject. |
-| AUR package | Recipe ready (`build.sh aur`), and the name `whirl` was free when checked on 2026-12-20. Not published, because AUR account registration was closed (HTTP 503) on 2026-12-20. |
 | Fedora COPR | Not started. Needs a FAS account. |
 | Ubuntu PPA | Not started. Needs a Launchpad account, a GPG key and a full `debian/` source package. Today the build only produces a binary `.deb`. |
-| Debian/Ubuntu repository on OBS | Not started. |
 
 Open untested areas are listed in `README.md` under "Not tested yet".
 
@@ -162,7 +155,7 @@ Open untested areas are listed in `README.md` under "Not tested yet".
 - **GNOME extension location:** GNOME prefers `~/.local/share` over `/usr/share`. `usersetup.py` removes a user copy when a system copy exists (commit a291a72).
 - **Timing constants:** `COPY_TIMEOUT` is 0.6 s (`selection.py`, and 600 ms in the GNOME extension). `DRAG_WAIT_MS` is 600 (`ui/overlay.py`). With no files and no drag arriving, the overlay closes invisibly.
 - **Fedora and openSUSE FFmpeg:** the distributions' own builds lack H.264, so MP4 needs RPM Fusion or Packman FFmpeg.
-- **openSUSE GitHub rpm:** unsigned; it needs `--allow-unsigned-rpm`. OBS signs its repositories with the project key, but only the Arch repository's signatures were checked (2026-12-20/21). The openSUSE and Fedora repositories were install-tested in containers for 0.4.7 (Tumbleweed, Fedora 44 and 45; not Leap 16.0); 0.4.8 was only checked to be published.
+- **openSUSE GitHub rpm:** unsigned; it needs `--allow-unsigned-rpm`.
 - **`whirl/app.py` `_x11_copy`:** catches every `Exception` from `x11keys.copy()` without logging it (from PR #6), so the reason a copy failed is lost.
 - **Translations:** only the Turkish catalog was written by a native speaker (per `README.md`).
 
@@ -175,7 +168,7 @@ Decisions recorded in commit messages and docs:
 - **No-overwrite publishing:** outputs are published with `os.link`, and the original file is never modified (README "File safety", CONTRIBUTING rule 3).
 - **Setup at first start:** packages run per-user setup at the first start after any version change, so users do nothing manually. `whirl --remove-setup` undoes it (3f969bc).
 - **LibreOffice and Pandoc:** declared as Recommends in deb and rpm so they install by default. Arch keeps them as optdepends (f37fb54).
-- **OBS repositories:** a GitHub-built Arch package is not a repository, and AUR registration was closed. OBS builds offline, so the source archive is shipped with the recipe (01fd2d0). The spec owns the GNOME extension directories and build-requires `hicolor-icon-theme` on openSUSE to pass OBS's file-ownership check (9a1933d).
+- **GitHub releases only:** on 2026-12-21 the maintainer decided not to publish to distribution repositories. The OBS repositories (2026-12-20/21), the AUR recipe and the openSUSE Factory submission were removed; users download packages from GitHub releases or install from source. Do not reintroduce OBS, AUR or Factory publishing without the maintainer's decision. The spec still owns the GNOME extension directories, build-requires `hicolor-icon-theme`, and on openSUSE uses `%fdupes` and `desktop-file-utils` (9a1933d, e8feee5); these also keep rpmlint quiet for the GitHub rpm.
 - **External PRs:** squash-merged one commit each. Conflicts with earlier PRs were resolved on the contributor's branch before merging (PRs #4, #5, #7).
 
 ## 9. History verifiable from Git
@@ -198,6 +191,32 @@ The tag `backup-v0.4.0-old` points to `330dd6f`, which is outside `main`. Mainta
 | 2026-12-21 | 9a1933d, a8a209c | OBS openSUSE and Fedora repositories; README "From a repository" |
 
 ## Development history
+
+### 2026-12-21: Stop publishing to distribution repositories
+- **Change:**
+  - Withdrew OBS submit request 1407725 (`X11:Utilities`).
+  - Deleted the OBS projects `home:emirfaruktopal` (Arch, Tumbleweed, Leap 16.0, Fedora 44 and 45 repositories) and `home:emirfaruktopal:factory`.
+  - Deleted the GitHub secrets `OBS_USER` and `OBS_PASSWORD`.
+  - In the repository:
+    - Removed the `obs` job from `release.yml`.
+    - Removed the `aur` and `obs` targets from `build.sh`.
+    - Removed the PKGBUILD `Maintainer` line, `packaging/whirl.changes` and the spec's empty `%changelog`.
+    - Removed README "From a repository".
+  - On the site (`web/`, separate repository), the Fedora, openSUSE and Arch tabs again show only the GitHub release download commands, at 0.4.9.
+- **Reason:** the maintainer decided that users should download Whirl from GitHub, as before, and not from distribution repositories.
+- **Technical decisions:** the spec fixes from e8feee5 (full `Source0` URL, `%fdupes`, `/usr/bin/notify-send`, `desktop-file-utils`) were kept at the maintainer's choice, because they also apply to the GitHub rpm.
+- **Impact:** anyone who added the OBS repository gets an error from `pacman -Syu`, `zypper refresh` or `dnf upgrade` until they remove it. This includes the maintainer's own machine (`[home_emirfaruktopal_Arch]` in `/etc/pacman.conf`). The deletion cannot be undone.
+- **Verification:**
+  - `osc ls` returns 404 for both projects.
+  - `gh secret list` is empty.
+  - Request 1407725 was revoked (`osc request revoke` returned `ok`).
+  - `sh -n packaging/build.sh` passes.
+  - The workflow parses as YAML.
+  - `build.sh foo` prints the new usage and exits 2.
+  - Tumbleweed container: the rpm builds. rpmlint gives 1 error, `no-changelogname-tag`; the GitHub rpm gave the same error before OBS work.
+  - Fedora 45 container: the rpm builds.
+  - Not run: Arch `makepkg` (only a comment line changed), pytest (no Python change), a release workflow run.
+- **Remaining work:** none planned.
 
 ### 2026-12-21: Record the X11:Utilities submit request
 - **Change:** sections 4 and 6 now name OBS submit request 1407725 and its state.
