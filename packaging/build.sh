@@ -4,7 +4,7 @@
 #   packaging/build.sh rpm OUTDIR    (on Fedora or openSUSE: rpmbuild; the spec picks the names)
 #   packaging/build.sh arch OUTDIR   (on Arch, as a non-root user: makepkg)
 #   packaging/build.sh aur OUTDIR    (on Arch: PKGBUILD and .SRCINFO for the AUR, from the pushed tag)
-#   packaging/build.sh obs OUTDIR    (PKGBUILD, spec and source archive for the Open Build Service, from the pushed tag)
+#   packaging/build.sh obs OUTDIR    (PKGBUILD, spec, .changes and source archive for the Open Build Service, from the pushed tag)
 set -eu
 SRC=$(cd "$(dirname "$0")/.." && pwd)
 FORMAT=$1
@@ -53,6 +53,7 @@ aur|obs)
         cp "$WORK/source.tar.gz" "$OUT/whirl-$VERSION.tar.gz"
         # The same package builds the openSUSE and Fedora repositories from the spec.
         sed "s/@VERSION@/$VERSION/" "$SRC/packaging/whirl.spec" > "$OUT/whirl.spec"
+        cp "$SRC/packaging/whirl.changes" "$OUT/"
     fi
     ;;
 *)

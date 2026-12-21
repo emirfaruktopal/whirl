@@ -69,9 +69,10 @@ Data flow for one tap:
 | `whirl/` | Application package (see above) |
 | `tests/` | pytest suite. `test_desktop.py` opens real Dolphin windows and runs only with `WHIRL_DESKTOP_TESTS=1`. `matrix.py` is a manual script that tries every conversion and tool on real samples. |
 | `install.sh` | Per-user install from a checkout to `~/.local`. `--uninstall` removes it. Runs `pkill -f "python3 -m whirl"`. |
-| `packaging/build.sh` | `deb`, `rpm` and `arch` build packages on the matching distribution. `aur` writes PKGBUILD and .SRCINFO from the pushed tag. `obs` writes PKGBUILD, spec and the source archive for the Open Build Service. |
+| `packaging/build.sh` | `deb`, `rpm` and `arch` build packages on the matching distribution. `aur` writes PKGBUILD and .SRCINFO from the pushed tag. `obs` writes PKGBUILD, spec, `whirl.changes` and the source archive for the Open Build Service. |
 | `packaging/stage.sh` | Lays out installed files under DESTDIR; shared by all package formats. |
 | `packaging/arch/PKGBUILD`, `packaging/whirl.spec`, `packaging/debian/control` | Package recipes. `@VERSION@` is filled in by `build.sh`. |
+| `packaging/whirl.changes` | openSUSE changelog for the spec (newest entry first, 67-column lines, format from the openSUSE wiki page "Creating a changes file (RPM)"). OBS merges it into `%changelog`. |
 | `.github/workflows/release.yml` | On tag `v*`, runs three jobs (detailed below). |
 | `data/` | Desktop entry and autostart entry. |
 | `assets/` | README banner. |
@@ -96,7 +97,7 @@ The jobs in `release.yml`:
 - Conversion matrix: `.venv/bin/python tests/matrix.py`. Last run is **Unknown**.
 
 **Release** (the procedure used for 0.4.1 to 0.4.9):
-1. Bump `version` in `pyproject.toml` and `__version__` in `whirl/__init__.py`.
+1. Bump `version` in `pyproject.toml` and `__version__` in `whirl/__init__.py`. From 0.4.10 on, also add a `packaging/whirl.changes` entry naming the new version; without it rpmlint warns `no-version-in-last-changelog`.
 2. Commit as `chore: release X.Y.Z`.
 3. Create the annotated tag `vX.Y.Z` and push `main` and the tag.
 4. The workflow publishes the GitHub release and updates OBS.
@@ -109,6 +110,7 @@ The jobs in `release.yml`:
 | GitHub Releases | `.deb`, Fedora `.rpm`, openSUSE `.rpm` (unsigned) and Arch `.pkg.tar.zst` |
 | OBS repos (`home:emirfaruktopal`, all built automatically from each tag) | Arch (signed, key fingerprint `141E967A722DF5A832282DCABDA5425F9048C3F4`), openSUSE_Tumbleweed, openSUSE_Leap_16.0, Fedora_45 and Fedora_44. Install commands are in `README.md` → "From a repository". |
 | AUR | Not published. See section 6. |
+| openSUSE Factory | Not submitted. Staged in `home:emirfaruktopal:factory`, updated by hand. See section 6. |
 
 ## 5. Implemented features and stages
 
@@ -143,6 +145,7 @@ There is no roadmap file in the repository. The items below come from maintainer
 
 | Item | State |
 | --- | --- |
+| openSUSE Factory (Tumbleweed) | **In progress.** On 2026-12-21 the OBS subproject `home:emirfaruktopal:factory` was created. It holds only `whirl.spec`, `whirl.changes` and `whirl-0.4.9.tar.gz`, so the Arch PKGBUILD stays out of Factory. Its Tumbleweed build succeeded with rpmlint at 0 errors and 1 warning (`no-%check-section`). Next steps need the maintainer's approval, because they are public: first a submit request to the devel project `X11:Utilities` (where `flameshot` and `xclip` live), then from there to `openSUSE:Factory`. The opensuse-factory mailing list introduction recommended by the wiki has not been written. The release workflow does not update this subproject. |
 | AUR package | Recipe ready (`build.sh aur`), and the name `whirl` was free when checked on 2026-12-20. Not published, because AUR account registration was closed (HTTP 503) on 2026-12-20. |
 | Fedora COPR | Not started. Needs a FAS account. |
 | Ubuntu PPA | Not started. Needs a Launchpad account, a GPG key and a full `debian/` source package. Today the build only produces a binary `.deb`. |
@@ -195,6 +198,28 @@ The tag `backup-v0.4.0-old` points to `330dd6f`, which is outside `main`. Mainta
 | 2026-12-21 | 9a1933d, a8a209c | OBS openSUSE and Fedora repositories; README "From a repository" |
 
 ## Development history
+
+### 2026-12-21: Prepare the spec for openSUSE Factory
+- **Change:**
+  - `packaging/whirl.spec`: `Source0` is now the full GitHub archive URL. On openSUSE it build-requires `desktop-file-utils` and `fdupes`, runs `%fdupes` on `/usr/share`, and requires `/usr/bin/notify-send` instead of `libnotify-tools`. It ends with an empty `%changelog`.
+  - New `packaging/whirl.changes`.
+  - `packaging/build.sh obs` copies `whirl.changes`.
+  - `.github/workflows/release.yml`: the openSUSE container installs `desktop-file-utils` and `fdupes`, because rpmbuild checks build dependencies.
+- **Reason:** the Tumbleweed build on OBS reported 4 rpmlint errors: `no-changelogname-tag` twice, `invalid-desktopfile` and `explicit-lib-dependency`. It also reported 4 warnings: `files-duplicate` three times and `no-%check-section`. Factory reviewers would likely decline that.
+- **Technical decisions:**
+  - `invalid-desktopfile` could not be reproduced with `desktop-file-validate` on Arch or in a Tumbleweed container, and the OBS log gave no detail. Adding `desktop-file-utils` to the build root cleared it on OBS; the exact cause remains **Unverified**.
+  - `%fdupes` runs only on openSUSE, where the macro exists.
+  - The Factory staging package lives in a separate subproject so that the Arch PKGBUILD is not part of a Factory submission.
+- **Affected areas:** `packaging/whirl.spec`, `packaging/whirl.changes`, `packaging/build.sh`, `.github/workflows/release.yml`. The OBS project `home:emirfaruktopal:factory` was created outside the repository.
+- **Verification:**
+  - Tumbleweed container, `packaging/build.sh rpm` with this tree: the build succeeded. rpmlint gave 1 error, `no-changelogname-tag`, which is expected because rpmbuild does not merge the `.changes` file.
+  - Fedora 45 container: the rpm built.
+  - OBS `home:emirfaruktopal:factory/whirl` Tumbleweed build: succeeded, rpmlint 0 errors and 1 warning.
+  - Not run: the pytest suite (no Python file changed); a GitHub release run with the new workflow line; the main `home:emirfaruktopal/whirl` package with these files (it updates at the next tag).
+- **Remaining work:**
+  - Submit to `X11:Utilities`, then to Factory. Both need approval.
+  - Add a `whirl.changes` entry with each release.
+  - Keep `home:emirfaruktopal:factory` in step with releases. It is updated by hand.
 
 ### 2026-12-21: Release 0.4.9
 - **Change:** version 0.4.8 to 0.4.9 in `pyproject.toml` and `whirl/__init__.py`; tag `v0.4.9`.

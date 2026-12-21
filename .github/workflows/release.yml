@@ -25,7 +25,7 @@ jobs:
           - name: opensuse
             image: opensuse/tumbleweed
             format: rpm
-            setup: zypper -q -n install python3 rpm-build tar gzip hicolor-icon-theme
+            setup: zypper -q -n install python3 rpm-build tar gzip hicolor-icon-theme desktop-file-utils fdupes
           - name: arch
             image: archlinux:base-devel
             format: arch
