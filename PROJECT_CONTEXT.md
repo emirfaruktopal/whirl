@@ -110,7 +110,7 @@ The jobs in `release.yml`:
 | GitHub Releases | `.deb`, Fedora `.rpm`, openSUSE `.rpm` (unsigned) and Arch `.pkg.tar.zst` |
 | OBS repos (`home:emirfaruktopal`, all built automatically from each tag) | Arch (signed, key fingerprint `141E967A722DF5A832282DCABDA5425F9048C3F4`), openSUSE_Tumbleweed, openSUSE_Leap_16.0, Fedora_45 and Fedora_44. Install commands are in `README.md` → "From a repository". |
 | AUR | Not published. See section 6. |
-| openSUSE Factory | Not submitted. Staged in `home:emirfaruktopal:factory`, updated by hand. See section 6. |
+| openSUSE Factory | Not in Factory yet. Submit request 1407725 to the devel project `X11:Utilities` is open; see section 6. |
 
 ## 5. Implemented features and stages
 
@@ -145,7 +145,7 @@ There is no roadmap file in the repository. The items below come from maintainer
 
 | Item | State |
 | --- | --- |
-| openSUSE Factory (Tumbleweed) | **In progress.** On 2026-12-21 the OBS subproject `home:emirfaruktopal:factory` was created. It holds only `whirl.spec`, `whirl.changes` and `whirl-0.4.9.tar.gz`, so the Arch PKGBUILD stays out of Factory. Its Tumbleweed build succeeded with rpmlint at 0 errors and 1 warning (`no-%check-section`). Next steps need the maintainer's approval, because they are public: first a submit request to the devel project `X11:Utilities` (where `flameshot` and `xclip` live), then from there to `openSUSE:Factory`. The opensuse-factory mailing list introduction recommended by the wiki has not been written. The release workflow does not update this subproject. |
+| openSUSE Factory (Tumbleweed) | **In progress.** On 2026-12-21 the OBS subproject `home:emirfaruktopal:factory` was created. It holds only `whirl.spec`, `whirl.changes` and `whirl-0.4.9.tar.gz`, so the Arch PKGBUILD stays out of Factory. Its Tumbleweed build succeeded with rpmlint at 0 errors and 1 warning (`no-%check-section`). On 2026-12-21 submit request [1407725](https://build.opensuse.org/request/show/1407725) was opened from `home:emirfaruktopal:factory/whirl` to the devel project `X11:Utilities` (where `flameshot` and `xclip` live). It was in state `new` when last checked on 2026-12-21. After `X11:Utilities` accepts it, a second request goes from there to `openSUSE:Factory`; that one also needs the maintainer's approval. The opensuse-factory mailing list introduction recommended by the wiki has not been written. The release workflow does not update this subproject. |
 | AUR package | Recipe ready (`build.sh aur`), and the name `whirl` was free when checked on 2026-12-20. Not published, because AUR account registration was closed (HTTP 503) on 2026-12-20. |
 | Fedora COPR | Not started. Needs a FAS account. |
 | Ubuntu PPA | Not started. Needs a Launchpad account, a GPG key and a full `debian/` source package. Today the build only produces a binary `.deb`. |
@@ -199,6 +199,12 @@ The tag `backup-v0.4.0-old` points to `330dd6f`, which is outside `main`. Mainta
 
 ## Development history
 
+### 2026-12-21: Record the X11:Utilities submit request
+- **Change:** sections 4 and 6 now name OBS submit request 1407725 and its state.
+- **Reason:** the request was opened on 2026-12-21 with the maintainer's approval. It changed the project's status but no repository file.
+- **Verification:** `osc request show 1407725` showed the request in state `new`, with the action `submit: home:emirfaruktopal:factory/whirl@1 -> X11:Utilities`.
+- **Remaining work:** wait for the `X11:Utilities` review, then submit to `openSUSE:Factory`.
+
 ### 2026-12-21: Prepare the spec for openSUSE Factory
 - **Change:**
   - `packaging/whirl.spec`: `Source0` is now the full GitHub archive URL. On openSUSE it build-requires `desktop-file-utils` and `fdupes`, runs `%fdupes` on `/usr/share`, and requires `/usr/bin/notify-send` instead of `libnotify-tools`. It ends with an empty `%changelog`.
@@ -217,7 +223,7 @@ The tag `backup-v0.4.0-old` points to `330dd6f`, which is outside `main`. Mainta
   - OBS `home:emirfaruktopal:factory/whirl` Tumbleweed build: succeeded, rpmlint 0 errors and 1 warning.
   - Not run: the pytest suite (no Python file changed); a GitHub release run with the new workflow line; the main `home:emirfaruktopal/whirl` package with these files (it updates at the next tag).
 - **Remaining work:**
-  - Submit to `X11:Utilities`, then to Factory. Both need approval.
+  - Submit to `X11:Utilities` (done the same day: request 1407725), then to Factory. Both need approval.
   - Add a `whirl.changes` entry with each release.
   - Keep `home:emirfaruktopal:factory` in step with releases. It is updated by hand.
 
