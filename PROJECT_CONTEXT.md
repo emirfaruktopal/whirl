@@ -2,7 +2,7 @@
 
 Handoff document for Whirl, kept under section 15 of `AGENTS.md`. It records verified facts. Anything not verified is marked **Unverified** or **Unknown**. For user-facing detail, read `README.md`; for contributor workflow, read `CONTRIBUTING.md`. This file does not repeat them.
 
-Last updated: 2026-12-21. Current version: 0.4.10 (`whirl/__init__.py`, `pyproject.toml`).
+Last updated: 2026-12-21. Current version: 0.4.11 (`whirl/__init__.py`, `pyproject.toml`).
 
 ## 1. What the project is
 
@@ -95,7 +95,7 @@ The jobs in `release.yml`:
 - Desktop tests: `WHIRL_DESKTOP_TESTS=1 .venv/bin/python -m pytest tests/test_desktop.py`. Last run is **Unknown**.
 - Conversion matrix: `.venv/bin/python tests/matrix.py`. Last run is **Unknown**.
 
-**Release** (the procedure used for 0.4.1 to 0.4.10):
+**Release** (the procedure used for 0.4.1 to 0.4.11):
 1. Bump `version` in `pyproject.toml` and `__version__` in `whirl/__init__.py`.
 2. Commit as `chore: release X.Y.Z`.
 3. Create the annotated tag `vX.Y.Z` and push `main` and the tag.
@@ -175,7 +175,7 @@ Decisions recorded in commit messages and docs:
 
 ## 9. History verifiable from Git
 
-The full list is in `git log`. Tags `v0.4.0` to `v0.4.10` each have a GitHub release.
+The full list is in `git log`. Tags `v0.4.0` to `v0.4.11` each have a GitHub release.
 
 The tag `backup-v0.4.0-old` points to `330dd6f`, which is outside `main`. Maintainer records say the history was rewritten on 2026-12-19/20 to fix a commit e-mail address. The original content of that rewrite is **Unknown**.
 
@@ -193,6 +193,16 @@ The tag `backup-v0.4.0-old` points to `330dd6f`, which is outside `main`. Mainta
 | 2026-12-21 | 9a1933d, a8a209c | OBS openSUSE and Fedora repositories; README "From a repository" |
 
 ## Development history
+
+### 2026-12-21: Release 0.4.11
+- **Change:** version 0.4.10 to 0.4.11 in `pyproject.toml` and `whirl/__init__.py`; tag `v0.4.11`.
+- **Reason:** maintainer request.
+- **Changes since 0.4.10:**
+  - `actions/checkout@v7` (#10).
+  - Dependabot's pip `increase-if-necessary` setting.
+  - `main` branch ruleset notes.
+  - There is no application code change.
+- **Verification:** `.venv/bin/python -m pytest` before tagging gave 121 passed and 2 skipped (the desktop tests). This is the first release run with `actions/checkout@v7`. Its result is checked after the tag is pushed and is not recorded in this entry.
 
 ### 2026-12-21: Handle Dependabot PRs #10 to #12
 - **Change:**
