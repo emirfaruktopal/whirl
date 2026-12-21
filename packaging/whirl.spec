@@ -6,6 +6,12 @@ License:        MIT
 URL:            https://github.com/emirfaruktopal/whirl
 Source0:        whirl-%{version}.tar.gz
 BuildArch:      noarch
+# stage.sh byte-compiles the modules.
+BuildRequires:  python3
+%if 0%{?suse_version}
+# Owns the icon directories; openSUSE refuses a package that leaves them unowned.
+BuildRequires:  hicolor-icon-theme
+%endif
 
 Requires:       python3 >= 3.11
 Requires:       python3dist(pyside6)
@@ -57,5 +63,7 @@ packaging/stage.sh %{buildroot}
 %{_datadir}/whirl
 %{_datadir}/applications/whirl.desktop
 %{_datadir}/icons/hicolor/scalable/apps/whirl.svg
+%dir %{_datadir}/gnome-shell
+%dir %{_datadir}/gnome-shell/extensions
 %{_datadir}/gnome-shell/extensions/whirl@emirfaruktopal.github.io
 %config(noreplace) %{_sysconfdir}/xdg/autostart/whirl.desktop
