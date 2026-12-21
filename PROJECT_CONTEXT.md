@@ -171,6 +171,7 @@ Decisions recorded in commit messages and docs:
 - **LibreOffice and Pandoc:** declared as Recommends in deb and rpm so they install by default. Arch keeps them as optdepends (f37fb54).
 - **GitHub releases only:** on 2026-12-21 the maintainer decided not to publish to distribution repositories. The OBS repositories (2026-12-20/21), the AUR recipe and the openSUSE Factory submission were removed; users download packages from GitHub releases or install from source. Do not reintroduce OBS, AUR or Factory publishing without the maintainer's decision. The spec still owns the GNOME extension directories, build-requires `hicolor-icon-theme`, and on openSUSE uses `%fdupes` and `desktop-file-utils` (9a1933d, e8feee5); these also keep rpmlint quiet for the GitHub rpm.
 - **External PRs:** squash-merged one commit each. Conflicts with earlier PRs were resolved on the contributor's branch before merging (PRs #4, #5, #7).
+- **Branch protection:** GitHub ruleset "Protect main" (id 30112194, active, no bypass actors) blocks deletion and force-push of the default branch. It does not require PRs or status checks, because changes are pushed directly to `main` and the only workflow runs on tags. Rewriting `main`'s history needs the ruleset disabled first (Settings → Rules → Rulesets).
 
 ## 9. History verifiable from Git
 
@@ -192,6 +193,12 @@ The tag `backup-v0.4.0-old` points to `330dd6f`, which is outside `main`. Mainta
 | 2026-12-21 | 9a1933d, a8a209c | OBS openSUSE and Fedora repositories; README "From a repository" |
 
 ## Development history
+
+### 2026-12-21: Protect main from deletion and force-push
+- **Change:** created the GitHub ruleset "Protect main" (id 30112194) with the rules `deletion` and `non_fast_forward` on `~DEFAULT_BRANCH`. It has no bypass actors. This entry is the only repository file change.
+- **Reason:** GitHub warned that `main` was unprotected, and the maintainer approved blocking deletion and force-push only.
+- **Technical decisions:** PRs and status checks were deliberately not required (see section 8).
+- **Verification:** `gh api repos/emirfaruktopal/whirl/rules/branches/main` returns `deletion,non_fast_forward`.
 
 ### 2026-12-21: Release 0.4.10
 - **Change:** version 0.4.9 to 0.4.10 in `pyproject.toml` and `whirl/__init__.py`; tag `v0.4.10`.
