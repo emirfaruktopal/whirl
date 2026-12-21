@@ -73,7 +73,7 @@ Data flow for one tap:
 | `packaging/stage.sh` | Lays out installed files under DESTDIR; shared by all package formats. |
 | `packaging/arch/PKGBUILD`, `packaging/whirl.spec`, `packaging/debian/control` | Package recipes. `@VERSION@` is filled in by `build.sh`. |
 | `.github/workflows/release.yml` | On tag `v*`, runs two jobs (detailed below). |
-| `.github/dependabot.yml` | Monthly Dependabot version-update PRs for the GitHub Actions in the workflow and the `pip` dependencies in `pyproject.toml`. |
+| `.github/dependabot.yml` | Monthly Dependabot version-update PRs for the GitHub Actions in the workflow and the `pip` dependencies in `pyproject.toml`. For pip it uses `increase-if-necessary`, so lower bounds are raised only when a new release falls outside the range. |
 | `data/` | Desktop entry and autostart entry. |
 | `assets/` | README banner. |
 | `README.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `LICENSE` (MIT), `LICENSE-CC-BY-4.0` (docs and assets) | Project documents. |
@@ -193,6 +193,23 @@ The tag `backup-v0.4.0-old` points to `330dd6f`, which is outside `main`. Mainta
 | 2026-12-21 | 9a1933d, a8a209c | OBS openSUSE and Fedora repositories; README "From a repository" |
 
 ## Development history
+
+### 2026-12-21: Handle Dependabot PRs #10 to #12
+- **Change:**
+  - Merged #10 (03431d1): `actions/checkout@v7` in `release.yml`.
+  - Closed #11 (`setuptools>=84.2.1`) and #12 (`PySide6-Essentials>=6.12.1`) with explanatory comments.
+  - `.github/dependabot.yml` sets `versioning-strategy: increase-if-necessary` for pip.
+- **Reason:**
+  - The lower bounds are deliberate:
+    - `setuptools>=77` is the first release that accepts the SPDX `license = "MIT"` string. Debian 13 has setuptools 78.1.1.
+    - `PySide6-Essentials>=6.8` matches Debian 13's PySide6 6.8.2.
+  - Raising them gains nothing and would push pip users off the distribution packages.
+  - By default Dependabot would reopen such PRs every month.
+- **Technical decisions:** for checkout v5 to v7, the release notes were reviewed. Node.js 24 is used, and credentials are now persisted to a separate file; the workflow does not push to git. v7 blocks fork-PR checkout on `pull_request_target`/`workflow_run`, which the workflow does not use.
+- **Verification:**
+  - The YAML parses.
+  - The Debian versions were read from sources.debian.org on 2026-12-21.
+  - `actions/checkout@v7` is **unverified until the next release run**.
 
 ### 2026-12-21: Protect main from deletion and force-push
 - **Change:** created the GitHub ruleset "Protect main" (id 30112194) with the rules `deletion` and `non_fast_forward` on `~DEFAULT_BRANCH`. It has no bypass actors. This entry is the only repository file change.
